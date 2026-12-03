@@ -40,6 +40,76 @@ for it. Illegal goods paid well but brought the police.
 machine with 32 KB of memory, made space feel solid. The 3D radar was the last
 thing to fit, and it is what made combat in three dimensions understandable.
 
+## 1b. How it was designed: lessons from the making-of histories
+
+These come from the long histories of the game's development (see Sources).
+
+- **The design grew from one question at a time.** It started as a 3D combat
+  demo. The authors then asked: what gives the combat a purpose? (A ship you
+  improve over time, like a role-playing character.) How do you pay for
+  improvements? (Money, so players choose their own priorities.) How do you earn
+  money? (Trading.) Why are you attacked? (Pirates.) Why not land on planets?
+  (Dock at orbiting stations.) Every career in the game fell out of that chain.
+  **For Starwake:** each new system should answer "why would the player care?"
+  before it is built.
+- **Space was chosen because it is empty.** Empty space is cheap to draw, which
+  let them spend everything on the ships. And ships were kept to **simple,
+  convex shapes**, because complex wireframes turn into an unreadable tangle of
+  lines. **For Starwake:** design ships as clear, simple silhouettes that read
+  instantly, even with hidden lines removed and glow on.
+- **They chose fun over realism on purpose.** Roll plus pitch is enough to
+  point anywhere in space, so no separate yaw control was needed. Ships
+  behave like fighter planes, not spacecraft, because realistic inertia felt
+  disorienting. One of the two authors later said bluntly that chasing
+  realism was the wrong way to go, and the realistic sequels proved divisive.
+- **The fiction covered for technical limits.** Enemy AI was simple and a bit
+  erratic, so the enemies were made pirates, who are erratic by nature.
+  **For Starwake:** choose fiction that makes our simple AI feel intentional.
+- **The galaxy was curated, not just generated.** The authors tried many seeds
+  and threw away galaxies with unreachable systems, rude names, or that simply
+  "didn't feel right". The publisher limited the number of galaxies because
+  nobody could check trillions of them, and because too many would make the
+  universe feel random rather than real. **For Starwake:** treat the generator
+  as a tool and the chosen galaxy as a designed artefact: we pick, test and
+  fix the one we ship.
+- **The rank system was the publisher's idea**, added late because the game
+  lacked a goal. It counted only combat, so a peaceful trader could never reach
+  the top. **For Starwake:** a hopeful game should honour every career:
+  separate standing for trading, combat and exploration.
+- **The 3D radar was a last-minute rescue.** An earlier two-scanner design felt
+  clumsy; the single 3D scanner, with stalks showing what is above or below,
+  was finished just before release and the manual was reprinted for it. It is
+  how players understand where things are in 3D.
+- **Botched docking meant instant death.** It is the most remembered and most
+  frustrating part of the game. In Starwake, a bad approach should mean a
+  bump, damage or a retry, never death.
+- **The rhythm of a voyage.** Players describe a loop with an emotional shape:
+  the calculation of buying and selling, the tension of the trip, then a calm
+  moment of relief and beauty when docking safely. **For Starwake:** design
+  that rhythm deliberately, with the arrival home as a reward in sound and
+  visuals.
+- **Missions were where personality lived.** There were only a few,
+  hand-made, and each version's team was encouraged to invent their own. One
+  playful mission about small creatures multiplying inside your ship is
+  remembered fondly decades later. **For Starwake:** a handful of hand-made,
+  surprising, often funny events will do more than many generic ones.
+- **Flavour text gave worlds personality.** Short generated descriptions of
+  each planet, often absurd, made worlds memorable at almost no cost.
+- **The sense of possibility fades without story.** A retrospective notes
+  that after a while the generated universe starts to feel samey. Hand-made
+  events, factions and a light story keep it alive longer.
+- **The box set the mood.** The manual and a commissioned novella gave the
+  world its tone and its moral code. Starwake's equivalent is a short intro
+  and well-written in-game texts.
+- **Equipment as accessibility.** Homing missiles let players with slower
+  reflexes still win fights; the docking computer removed the hardest skill.
+  **For Starwake:** use upgrades to let players choose their own difficulty.
+- **A smaller, deeper universe is a valid alternative.** A contemporary rival
+  had far fewer worlds but much more to do in each. Supports keeping our
+  galaxy modest.
+- **Test the economy for exploits.** A bug in the original's equipment shop
+  let players make unlimited money. Simple but useful reminder.
+
 ## 2. What later games added, and what went wrong
 
 | Game | What it added | Lesson for Starwake |
@@ -139,16 +209,22 @@ galaxies are genre conventions and are fair to use, done our own way.
   *Frontier: First Encounters*, *Elite Dangerous*, *Star Trader*, *Star
   Raiders*, *Wing Commander: Privateer*, *Freelancer (video game)*, *Escape
   Velocity Nova*, *Starflight*, *X (video game series)*, *Open world*.
+- The Digital Antiquarian, "Elite (or, The Universe on 32 K Per Day)"
+  (filfre.net, 2013): a long history drawing on the GDC 2011 postmortem talk,
+  the *Backroom Boys* book and period magazines.
+- Game Developer (formerly Gamasutra), "The History of Elite: Space, the
+  Endless Frontier" by Bill Loguidice and Matt Barton (2009).
 
-**Not reachable from this session** (the Internet Archive reset every
-connection, and the original sites are not on the network allow-list):
+**Not read:**
 
-- The Digital Antiquarian, "Elite" (filfre.net, 2013)
-- Game Developer, "The History of Elite: Space, the Endless Frontier" (2009)
-- The Guardian, "Masters of their universe" (book excerpt, 2003)
+- The Guardian, "Masters of their universe" (book excerpt, 2003): the site
+  refused the request.
+- David Braben's Reddit AMA: Reddit refused the request.
+- The sources below could not be fetched: the session's automatic permission
+  check blocked the second round of downloads. Much of their content is
+  covered by the two long histories above, which drew on them.
 - Edge, "The Making of Elite"
 - GameSpot, Q&A with David Braben
-- David Braben's Reddit AMA
 - The Escapist, "Lost in the Void"
 - Game Studies journal article on Elite (gamestudies.org)
 - The Telegraph, "Elite: the game that changed the world" (2014)
