@@ -58,8 +58,12 @@ one control scheme.
 
 - **Wireframe graphics with hidden lines removed**: solid-looking ships drawn as
   clean, antialiased edges.
-- **Glow** on lines, lasers and explosions, with an adjustable intensity (the
-  iPad's performance budget is the limit).
+- **"NURBS model" style for curved shapes**: smooth surfaces show their curve
+  lines (their topology) as exact, perfectly smooth arcs, plus a live outline,
+  like a vector illustration. Never visibly straight-segmented curves.
+- **Very fine lines** (about half a pixel on a normal screen, one device pixel
+  on Retina).
+- **Glow**: almost imperceptible by default, adjustable in Settings.
 - **Colour**: ships, stations, lasers and the interface each have their own
   colours.
 - **Filled planets**: shaded spheres, with atmospheres where it suits them.
@@ -144,6 +148,10 @@ Version 1 is complete at the end of step 6.
   glow almost imperceptible by default; thinner, antialiased lines; curved
   shapes drawn as smooth live outlines for a clean vector-illustration look;
   Settings buttons on the title and pause screens.
+- **Second tuning (2026-12-05):** flight-stick mode works without capturing
+  the mouse (pointer offset acts as the stick); lines halved in width; the
+  station's round parts redrawn in the NURBS-model style. Ships stay
+  flat-sided until we design them properly.
 
 ## 9. Multiplayer: deferred
 

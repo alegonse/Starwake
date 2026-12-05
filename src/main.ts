@@ -105,7 +105,7 @@ document.addEventListener('visibilitychange', () => {
 const steeringHints: Record<Settings['steering'], string> = {
   point: 'The ship turns towards the mouse pointer. The further from the centre, the faster it turns.',
   stick:
-    'Moving the mouse pushes a flight stick: up and down to pitch, left and right to roll. Q and E turn. Click the game to capture the mouse; Esc releases it.',
+    'The mouse works like a flight stick: move it up or down from the centre to pitch, left or right to roll. Q and E turn. On a Mac you can click the game to capture the mouse (Esc releases it).',
 };
 
 function openSettings(): void {

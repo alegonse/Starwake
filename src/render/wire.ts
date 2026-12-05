@@ -13,9 +13,10 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import type { SmoothSurface } from './surfaces';
 
 /** Default line width in CSS pixels: fine, like a vector illustration. */
-export const LINE_WIDTH = 1.05;
+export const LINE_WIDTH = 0.55;
 
 /** All line materials, so their resolution can follow the window size. */
 const lineMaterials = new Set<{ mat: LineMaterial; width: number }>();
@@ -177,6 +178,22 @@ export function wireObject(
     group.add(outline.lines);
     group.userData.silhouette = outline;
   }
+  return group;
+}
+
+/**
+ * A smooth surface in the "NURBS model" style: dark body, exact curve lines
+ * showing the surface's topology, and a live outline. See surfaces.ts.
+ */
+export function smoothObject(surface: SmoothSurface, color: number, width = LINE_WIDTH): Group {
+  const group = new Group();
+  group.add(new Mesh(surface.fill, fillMaterial));
+  const curves = new LineSegmentsGeometry();
+  curves.setPositions(surface.curves);
+  group.add(new LineSegments2(curves, lineMaterial(color, width)));
+  const outline = new Silhouette(surface.outline, color, width);
+  group.add(outline.lines);
+  group.userData.silhouette = outline;
   return group;
 }
 

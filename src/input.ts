@@ -212,6 +212,12 @@ export class Input {
       const spring = Math.exp(-2.5 * dt);
       this.stick.x *= spring;
       this.stick.y *= spring;
+    } else if (s.steering === 'stick' && this.pointer.active && !this.usingTouch) {
+      // Flight stick without mouse capture (for example on iPad): the pointer's
+      // offset from the centre is the stick. Up/down pitches, left/right rolls.
+      const sens = s.sensitivity;
+      pitch = clamp(-shape(this.pointer.y, 0.05, 1.2) * sens, -1, 1) * invert;
+      roll = clamp(shape(this.pointer.x, 0.05, 1.2) * sens, -1, 1);
     } else if (s.steering === 'point' && this.pointer.active && !this.usingTouch) {
       const sens = s.sensitivity;
       pitch = clamp(-shape(this.pointer.y, 0.035, 1.1) * sens, -1, 1) * invert;

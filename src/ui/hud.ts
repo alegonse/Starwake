@@ -55,7 +55,7 @@ export class Hud {
     this.messages.push({ el, until: this.now + seconds });
   }
 
-  update(world: World, camera: PerspectiveCamera, input: Input, settings: Settings, dt: number): void {
+  update(world: World, camera: PerspectiveCamera, input: Input, _settings: Settings, dt: number): void {
     this.now += dt;
     const p = world.player;
 
@@ -67,7 +67,7 @@ export class Hud {
     $('throttle-value').textContent = `${Math.round(p.throttle * 100)}%`;
     $('location').textContent = `${SYSTEM.starName} system · ${formatDistance(world.distanceToStation())} to ${SYSTEM.station.name}`;
 
-    this.updateReticle(input, settings);
+    this.updateReticle(input);
     this.updateMarkers(world, camera);
     this.updateMessages();
 
@@ -75,7 +75,7 @@ export class Hud {
     if (world.collision === 'planet') this.message(`Too low! Pull away from ${SYSTEM.planet.name}.`, 2.5, 'bump-planet', 4);
   }
 
-  private updateReticle(input: Input, settings: Settings): void {
+  private updateReticle(input: Input): void {
     const reticle = $('reticle');
     const short = Math.min(window.innerWidth, window.innerHeight);
     let x = 0;
@@ -87,7 +87,7 @@ export class Hud {
       x = input.stick.x;
       y = input.stick.y;
       visible = true;
-    } else if (settings.steering === 'point' && input.pointer.active) {
+    } else if (input.pointer.active) {
       x = Math.max(-1, Math.min(1, input.pointer.x));
       y = Math.max(-1, Math.min(1, input.pointer.y));
       visible = true;

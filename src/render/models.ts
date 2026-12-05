@@ -1,17 +1,16 @@
 import {
   AdditiveBlending,
   BoxGeometry,
-  CylinderGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
-  TorusGeometry,
   Vector3,
 } from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { STATION_GEOMETRY } from '../sim/world';
-import { wireObject } from './wire';
+import { cylinderSurface, torusSurface } from './surfaces';
+import { smoothObject, wireObject } from './wire';
 
 /** Palette for wireframe lines. */
 export const COLORS = {
@@ -86,18 +85,10 @@ export function makeStation(): Group {
   const s = STATION_GEOMETRY;
   const g = new Group();
 
-  // Round parts are finely divided so their outlines are smooth arcs.
-  const hub = new CylinderGeometry(s.hubRadius, s.hubRadius, s.hubLength, 96, 1);
-  hub.rotateX(Math.PI / 2);
-  g.add(wireObject(hub, COLORS.station, { smooth: true }));
-
-  // Hub collars where the spokes join.
-  const collar = new CylinderGeometry(s.hubRadius * 1.25, s.hubRadius * 1.25, 50, 96, 1);
-  collar.rotateX(Math.PI / 2);
-  g.add(wireObject(collar, COLORS.station, { smooth: true }));
-
-  const ring = new TorusGeometry(s.ringRadius, s.ringTube, 40, 160);
-  g.add(wireObject(ring, COLORS.station, { smooth: true }));
+  // Round parts are exact smooth surfaces, drawn with their curve lines.
+  g.add(smoothObject(cylinderSurface(s.hubRadius, s.hubLength, 5, 16), COLORS.station));
+  g.add(smoothObject(cylinderSurface(s.hubRadius * 1.25, 50, 2, 16), COLORS.station));
+  g.add(smoothObject(torusSurface(s.ringRadius, s.ringTube, 8, 32), COLORS.station));
 
   const spokeLen = s.ringRadius - s.hubRadius * 1.25;
   for (let i = 0; i < 4; i++) {
