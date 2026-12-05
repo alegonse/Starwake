@@ -139,6 +139,11 @@ Version 1 is complete at the end of step 6.
   two computer-controlled ships (a courier and a freighter), space dust that
   shows speed, target markers, adjustable glow, and bumping into the station
   and planet.
+- **Step 1 tuning (2026-12-05, from the owner's first test):** snappier mouse
+  steering; touch no longer disables the mouse; H key fixed after touching;
+  glow almost imperceptible by default; thinner, antialiased lines; curved
+  shapes drawn as smooth live outlines for a clean vector-illustration look;
+  Settings buttons on the title and pause screens.
 
 ## 9. Multiplayer: deferred
 

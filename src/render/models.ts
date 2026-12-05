@@ -70,7 +70,7 @@ export function makeFreighter(): Group {
   const g = wireObject(hull, COLORS.freighter);
   // Cargo pods along the spine.
   for (const z of [-14, 4, 22]) {
-    const pod = wireObject(new BoxGeometry(14, 7, 14), COLORS.freighter, { width: 1.2 });
+    const pod = wireObject(new BoxGeometry(14, 7, 14), COLORS.freighter);
     pod.position.set(0, 15.5, z);
     g.add(pod);
   }
@@ -86,21 +86,22 @@ export function makeStation(): Group {
   const s = STATION_GEOMETRY;
   const g = new Group();
 
-  const hub = new CylinderGeometry(s.hubRadius, s.hubRadius, s.hubLength, 8, 1);
+  // Round parts are finely divided so their outlines are smooth arcs.
+  const hub = new CylinderGeometry(s.hubRadius, s.hubRadius, s.hubLength, 96, 1);
   hub.rotateX(Math.PI / 2);
-  g.add(wireObject(hub, COLORS.station, { edgeAngle: 20 }));
+  g.add(wireObject(hub, COLORS.station, { smooth: true }));
 
   // Hub collars where the spokes join.
-  const collar = new CylinderGeometry(s.hubRadius * 1.25, s.hubRadius * 1.25, 50, 8, 1);
+  const collar = new CylinderGeometry(s.hubRadius * 1.25, s.hubRadius * 1.25, 50, 96, 1);
   collar.rotateX(Math.PI / 2);
-  g.add(wireObject(collar, COLORS.station, { edgeAngle: 20 }));
+  g.add(wireObject(collar, COLORS.station, { smooth: true }));
 
-  const ring = new TorusGeometry(s.ringRadius, s.ringTube, 6, 28);
-  g.add(wireObject(ring, COLORS.station, { edgeAngle: 20, width: 1.4 }));
+  const ring = new TorusGeometry(s.ringRadius, s.ringTube, 40, 160);
+  g.add(wireObject(ring, COLORS.station, { smooth: true }));
 
   const spokeLen = s.ringRadius - s.hubRadius * 1.25;
   for (let i = 0; i < 4; i++) {
-    const spoke = wireObject(new BoxGeometry(26, spokeLen, 26), COLORS.station, { width: 1.3 });
+    const spoke = wireObject(new BoxGeometry(26, spokeLen, 26), COLORS.station);
     const a = (i * Math.PI) / 2 + Math.PI / 4;
     const r = s.hubRadius * 1.25 + spokeLen / 2;
     spoke.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);

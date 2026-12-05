@@ -61,10 +61,14 @@ function onClick(id: string, fn: () => void): void {
 onClick('btn-start', play);
 onClick('btn-resume', play);
 onClick('btn-help', () => setMode('title'));
-onClick('btn-settings', () => {
+onClick('btn-pause-help', () => setMode('title'));
+function showSettings(): void {
   modeBeforeSettings = mode === 'settings' ? modeBeforeSettings : mode === 'playing' ? 'paused' : mode;
   openSettings();
-});
+}
+onClick('btn-settings', showSettings);
+onClick('btn-title-settings', showSettings);
+onClick('btn-pause-settings', showSettings);
 onClick('btn-settings-close', () => {
   if (modeBeforeSettings === 'paused' || modeBeforeSettings === 'playing') play();
   else setMode(modeBeforeSettings);

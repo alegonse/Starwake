@@ -7,15 +7,34 @@ const GAME_KEYS = new Set([
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab',
 ]);
 
+/**
+ * The physical key, as a code like "KeyW". Some keyboards and browsers leave
+ * `code` empty, so fall back to the character typed.
+ */
+function keyCode(e: KeyboardEvent): string {
+  if (e.code) return e.code;
+  const k = e.key;
+  if (k.length === 1 && /[a-z]/i.test(k)) return `Key${k.toUpperCase()}`;
+  if (k === ' ') return 'Space';
+  if (k === 'Esc') return 'Escape';
+  return k;
+}
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Turn a pointer offset into a steering amount, with a dead zone and a gentle curve. */
-function shape(v: number, deadZone: number): number {
+function shape(v: number, deadZone: number, curve = 1.4): number {
   const a = Math.abs(v);
   if (a <= deadZone) return 0;
   const t = Math.min(1, (a - deadZone) / (1 - deadZone));
-  return Math.sign(v) * Math.pow(t, 1.4);
+  return Math.sign(v) * Math.pow(t, curve);
 }
+
+/**
+ * Point-to-fly: how far from the centre (as a share of the screen's shorter
+ * side) the pointer must be for the fastest turn.
+ */
+export const POINT_RANGE = 0.32;
 
 /**
  * Collects mouse, keyboard and touch input and turns it into Controls.
@@ -44,8 +63,10 @@ export class Input {
     private readonly canvas: HTMLElement,
     private readonly settings: () => Settings,
   ) {
-    window.addEventListener('keydown', (e) => this.keyDown(e));
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    // Listen on the document in the capture phase, so no button or other
+    // element (for example one just tapped on a touch screen) can swallow keys.
+    document.addEventListener('keydown', (e) => this.keyDown(e), true);
+    document.addEventListener('keyup', (e) => this.keys.delete(keyCode(e)), true);
     window.addEventListener('blur', () => this.keys.clear());
 
     window.addEventListener('pointermove', (e) => {
@@ -55,7 +76,9 @@ export class Input {
         this.stick.x = clamp(this.stick.x + e.movementX * s, -1, 1);
         this.stick.y = clamp(this.stick.y + e.movementY * s, -1, 1);
       } else {
-        const half = Math.min(window.innerWidth, window.innerHeight) * 0.45;
+        // Moving the mouse switches back from touch controls.
+        if (e.pointerType === 'mouse' && this.usingTouch) this.setTouchMode(false);
+        const half = Math.min(window.innerWidth, window.innerHeight) * POINT_RANGE;
         this.pointer.x = clamp((e.clientX - window.innerWidth / 2) / half, -1.5, 1.5);
         this.pointer.y = clamp((e.clientY - window.innerHeight / 2) / half, -1.5, 1.5);
         this.pointer.active = true;
@@ -79,26 +102,25 @@ export class Input {
 
   private keyDown(e: KeyboardEvent): void {
     if ((e.target as HTMLElement)?.tagName === 'SELECT' || (e.target as HTMLElement)?.tagName === 'INPUT') return;
-    if (GAME_KEYS.has(e.code)) e.preventDefault();
+    if (e.metaKey || e.ctrlKey || e.altKey) return; // Leave browser shortcuts alone.
+    const code = keyCode(e);
+    if (GAME_KEYS.has(code)) e.preventDefault();
     if (e.repeat) return;
-    if (e.code === 'Escape' || e.code === 'KeyP') this.onPauseKey();
-    if (e.code === 'KeyH') this.onHelpKey();
-    if (e.code === 'KeyX') this.fullStop = true;
-    this.keys.add(e.code);
+    if (code === 'Escape' || code === 'KeyP') this.onPauseKey();
+    if (code === 'KeyH') this.onHelpKey();
+    if (code === 'KeyX') this.fullStop = true;
+    this.keys.add(code);
   }
 
   private setupTouch(): void {
     const zone = document.getElementById('touch-stick-zone')!;
     const knob = document.getElementById('touch-stick-knob')!;
     const base = document.getElementById('touch-stick-base')!;
-    const ui = document.getElementById('touch-ui')!;
     const radius = 60;
 
     window.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch' && !this.usingTouch) {
-        this.usingTouch = true;
-        ui.classList.remove('hidden');
-      }
+      if (e.pointerType === 'touch' && !this.usingTouch) this.setTouchMode(true);
+      if (e.pointerType === 'mouse' && this.usingTouch) this.setTouchMode(false);
     });
 
     zone.addEventListener('pointerdown', (e) => {
@@ -141,6 +163,12 @@ export class Input {
     };
     hold('touch-thr-up', 1);
     hold('touch-thr-down', -1);
+  }
+
+  private setTouchMode(on: boolean): void {
+    this.usingTouch = on;
+    document.getElementById('touch-ui')!.classList.toggle('hidden', !on);
+    if (on) this.pointer.active = false;
   }
 
   get pointerLocked(): boolean {
@@ -186,8 +214,8 @@ export class Input {
       this.stick.y *= spring;
     } else if (s.steering === 'point' && this.pointer.active && !this.usingTouch) {
       const sens = s.sensitivity;
-      pitch = clamp(-shape(this.pointer.y, 0.06) * sens, -1, 1) * invert;
-      yaw = clamp(shape(this.pointer.x, 0.06) * sens, -1, 1);
+      pitch = clamp(-shape(this.pointer.y, 0.035, 1.1) * sens, -1, 1) * invert;
+      yaw = clamp(shape(this.pointer.x, 0.035, 1.1) * sens, -1, 1);
     }
 
     pitch = clamp(pitch + (k('ArrowUp') - k('ArrowDown')) * invert, -1, 1);

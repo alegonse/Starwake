@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { PLAYER, SYSTEM } from '../config';
-import type { Input } from '../input';
+import { POINT_RANGE, type Input } from '../input';
 import type { Settings } from '../settings';
 import type { World } from '../sim/world';
 
@@ -77,7 +77,7 @@ export class Hud {
 
   private updateReticle(input: Input, settings: Settings): void {
     const reticle = $('reticle');
-    const half = Math.min(window.innerWidth, window.innerHeight) * 0.45;
+    const short = Math.min(window.innerWidth, window.innerHeight);
     let x = 0;
     let y = 0;
     let visible = false;
@@ -93,7 +93,8 @@ export class Hud {
       visible = true;
     }
     reticle.style.display = visible ? 'block' : 'none';
-    reticle.style.transform = `translate(${x * half}px, ${y * half}px)`;
+    const range = input.pointerLocked ? short * 0.3 : short * POINT_RANGE;
+    reticle.style.transform = `translate(${x * range}px, ${y * range}px)`;
   }
 
   private targets(world: World): Target[] {

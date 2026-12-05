@@ -69,7 +69,14 @@
           <div><span class="keys"><kbd>H</kbd></span><span>Show these controls</span></div>
           <div class="touch-note"><span class="keys">Touch</span><span>Drag on the left to steer, + / &minus; for throttle</span></div>
         </div>
-        <button id="btn-start" class="primary">Launch</button>
+        <p class="settings-note">
+          Prefer to steer like a joystick, or want less glow? Open <b>Settings</b>
+          below, or the &#9881; button at the top right while flying.
+        </p>
+        <div class="button-row">
+          <button id="btn-title-settings" class="secondary">Settings</button>
+          <button id="btn-start" class="primary">Launch</button>
+        </div>
       </div>
     </div>
 
@@ -94,7 +101,7 @@
         </label>
         <label class="row">
           <span>Glow</span>
-          <input type="range" id="set-glow" min="0" max="1.5" step="0.05" />
+          <input type="range" id="set-glow" min="0" max="1" step="0.02" />
         </label>
         <button id="btn-settings-close" class="primary">Done</button>
       </div>
@@ -103,7 +110,11 @@
     <div id="pause-screen" class="overlay hidden">
       <div class="card small">
         <h2>Paused</h2>
-        <button id="btn-resume" class="primary">Resume</button>
+        <div class="button-column">
+          <button id="btn-resume" class="primary">Resume</button>
+          <button id="btn-pause-settings" class="secondary">Settings</button>
+          <button id="btn-pause-help" class="secondary">Controls</button>
+        </div>
       </div>
     </div>
 

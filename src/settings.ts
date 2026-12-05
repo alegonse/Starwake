@@ -7,13 +7,13 @@ export interface Settings {
   glow: number;
 }
 
-const KEY = 'starwake.settings.v1';
+const KEY = 'starwake.settings.v2';
 
 const DEFAULTS: Settings = {
   steering: 'point',
   invertPitch: false,
   sensitivity: 1,
-  glow: 0.9,
+  glow: 0.2,
 };
 
 export function loadSettings(): Settings {

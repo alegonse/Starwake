@@ -6,11 +6,11 @@ export const PLAYER = {
   maxSpeed: 450,
   accel: 180,
   /** Maximum turn rates, in radians per second. */
-  pitchRate: 1.15,
-  yawRate: 0.8,
+  pitchRate: 1.35,
+  yawRate: 1.05,
   rollRate: 2.1,
   /** How quickly turning starts and stops (higher = snappier). */
-  angularResponse: 5,
+  angularResponse: 9,
   /** How quickly the ship's motion follows its nose (lower = more drift). */
   velocityResponse: 2.4,
   /** Throttle change per second while W or S is held. */

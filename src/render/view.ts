@@ -1,4 +1,14 @@
-import { Group, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import {
+  Group,
+  HalfFloatType,
+  PerspectiveCamera,
+  Quaternion,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -8,7 +18,7 @@ import type { World } from '../sim/world';
 import { makeCourier, makeFreighter, makeStation } from './models';
 import { Planet } from './planet';
 import { Dust, Starfield, Sun } from './space';
-import { setLineResolution } from './wire';
+import { setLineResolution, updateSilhouettes } from './wire';
 
 const tmpQ = new Quaternion();
 const tmpV = new Vector3();
@@ -31,7 +41,7 @@ export class View {
   private readonly planet: Planet;
   private readonly station: Group;
   private readonly npcModels = new Map<string, Group>();
-  private glow = 0.9;
+  private glow = 0.2;
 
   constructor(container: HTMLElement, world: World) {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -56,9 +66,12 @@ export class View {
       this.scene.add(model);
     }
 
-    this.composer = new EffectComposer(this.renderer);
+    // The glow path renders into its own image; give it 4x antialiasing so
+    // lines stay smooth (the default image has none).
+    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.9, 0.5, 0.62);
+    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.2, 0.35, 0.6);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
@@ -68,7 +81,8 @@ export class View {
 
   setGlow(amount: number): void {
     this.glow = amount;
-    this.bloom.strength = amount;
+    // Scaled down so the whole slider range stays subtle.
+    this.bloom.strength = amount * 0.5;
     this.bloom.enabled = amount > 0.01;
   }
 
@@ -106,6 +120,10 @@ export class View {
     }
 
     this.dust.update(cam, world.player.vel);
+
+    // Outlines of curved objects depend on the viewpoint: refresh them.
+    this.scene.updateMatrixWorld();
+    updateSilhouettes(this.scene, cam);
 
     if (this.glow > 0.01) this.composer.render();
     else this.renderer.render(this.scene, this.camera);

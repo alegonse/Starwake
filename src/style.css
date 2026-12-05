@@ -440,3 +440,39 @@ button.primary:hover {
 body:not(.playing) #touch-ui {
   display: none;
 }
+
+button.secondary {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--hud-dim);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+button.secondary:hover {
+  background: rgba(127, 240, 255, 0.1);
+}
+
+.button-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+}
+
+.button-column {
+  display: grid;
+  gap: 10px;
+}
+
+.settings-note {
+  margin: 0 0 16px;
+  font-size: 13px;
+  opacity: 0.8;
+}
