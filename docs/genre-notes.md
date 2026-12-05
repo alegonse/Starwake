@@ -186,7 +186,10 @@ To stay an original game, Starwake does not reuse any of the original's:
 Mechanics such as trading, fuel-limited jumps, docking, ranks and procedural
 galaxies are genre conventions and are fair to use, done our own way.
 
-## 5. Questions this study raises
+## 5. Questions this study raised
+
+All three were decided on 2026-12-05, as recommended below; see the
+decision log in `DESIGN.md`.
 
 1. **Steering style.** Point-to-fly mouse steering (easy, proven with a mouse)
    or flight-stick style where the mouse controls pitch and roll (more

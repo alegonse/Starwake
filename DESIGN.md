@@ -43,11 +43,15 @@ but it is **an original game, not a recreation of any existing one**.
 The player uses a **wireless keyboard and mouse on both devices**, so there is
 one control scheme.
 
-- **Mouse** steers: pitch and roll, like a flight stick. Click fires.
+- **Default steering: point-to-fly.** The ship turns toward the mouse pointer;
+  clicking fires toward the pointer. Arrows at the screen edges point to
+  important objects that are out of view.
+- **Optional steering: flight-stick style**, in the settings. Moving the mouse
+  pitches and rolls the ship, like a joystick.
 - **Keyboard**: throttle, missiles, star map, docking computer, cargo, menus.
 - **To verify in step 1**: whether Safari on the iPad reliably supports pointer
-  capture (Pointer Lock). Fallback: steer by the pointer's distance from the
-  screen centre.
+  capture (Pointer Lock), which the flight-stick option needs. Point-to-fly
+  works without it.
 - A basic **touch fallback** so the game can be played on the iPad alone.
 
 ## 5. Look
@@ -70,7 +74,11 @@ one control scheme.
   - royalty-free libraries (credit the authors where required);
   - public-domain classical recordings (the recording itself must be public
     domain).
-- Different music in space, in combat and while docked, with crossfades.
+- **Moments with their own music**, with crossfades between them:
+  launching from a station, docking, arriving in a new star system, combat,
+  and quiet cruising in space.
+- Docking safely should feel like a reward: the calm, beautiful end of a
+  voyage.
 - Every track's source and licence is recorded in `CREDITS.md`.
 
 ## 7. Difficulty: forgiving
@@ -81,6 +89,33 @@ one control scheme.
 - Safe core worlds have few pirates; the lawless edges have many. The player
   chooses the risk.
 - Automatic saving.
+
+## 7b. Galaxy
+
+- **One galaxy of about 100–200 star systems** for version 1.
+- Generated from a seed by **our own generator**, then **curated**: we choose,
+  test and fix the galaxy we ship, rather than shipping whatever comes out.
+- **Every system must be reachable** within normal jump range, and generated
+  names are filtered for offensive words.
+- Safe, prosperous core worlds; more lawless at the edges.
+
+## 7c. Design principles (from the genre study)
+
+See `docs/genre-notes.md` for the reasoning behind each.
+
+- **Arcade flight**, not realistic physics.
+- **Never trap the player**: every bad situation has a way out.
+- **A bad docking means damage or a retry, never death.**
+- **A living universe**: traders, escorts, police, pirates and miners going
+  about their own business.
+- **Honour every career**: separate standing for trading, combat and
+  exploration, not only a combat rank.
+- **Simple, readable ship silhouettes.**
+- **A few hand-made, surprising missions and events** rather than many
+  generic ones.
+- **Short flavour descriptions** that give each world a personality.
+- **Each new system must answer "why would the player care?"** before it is
+  built.
 
 ## 8. Scope of version 1, built in playable steps
 
@@ -113,6 +148,11 @@ rewrite.
 ## 11. Open questions
 
 - Names and designs of ships, factions, goods and equipment.
-- Galaxy size, and how many star systems.
-- Which music sources to use.
+- Which music sources and tracks to use (needed by step 6).
 - Whether Pointer Lock works well on the iPad (answered in step 1).
+
+## 12. Decision log
+
+- 2026-12-05: Point-to-fly steering by default, flight-stick as an option;
+  one galaxy of about 100–200 systems; music for launch, docking, arrival,
+  combat and cruising.
