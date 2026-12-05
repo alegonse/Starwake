@@ -61,8 +61,8 @@ one control scheme.
 - **"NURBS model" style for curved shapes**: smooth surfaces show their curve
   lines (their topology) as exact, perfectly smooth arcs, plus a live outline,
   like a vector illustration. Never visibly straight-segmented curves.
-- **Very fine lines** (about half a pixel on a normal screen, one device pixel
-  on Retina).
+- **Hairline lines**: one physical pixel, drawn fainter so they read as very
+  fine, with fewer curve lines so shapes stay calm.
 - **Glow**: almost imperceptible by default, adjustable in Settings.
 - **Colour**: ships, stations, lasers and the interface each have their own
   colours.

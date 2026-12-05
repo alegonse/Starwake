@@ -86,9 +86,9 @@ export function makeStation(): Group {
   const g = new Group();
 
   // Round parts are exact smooth surfaces, drawn with their curve lines.
-  g.add(smoothObject(cylinderSurface(s.hubRadius, s.hubLength, 5, 16), COLORS.station));
-  g.add(smoothObject(cylinderSurface(s.hubRadius * 1.25, 50, 2, 16), COLORS.station));
-  g.add(smoothObject(torusSurface(s.ringRadius, s.ringTube, 8, 32), COLORS.station));
+  g.add(smoothObject(cylinderSurface(s.hubRadius, s.hubLength, 3, 8), COLORS.station));
+  g.add(smoothObject(cylinderSurface(s.hubRadius * 1.25, 50, 2, 8), COLORS.station));
+  g.add(smoothObject(torusSurface(s.ringRadius, s.ringTube, 4, 16), COLORS.station));
 
   const spokeLen = s.ringRadius - s.hubRadius * 1.25;
   for (let i = 0; i < 4; i++) {

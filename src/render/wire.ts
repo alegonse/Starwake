@@ -16,7 +16,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import type { SmoothSurface } from './surfaces';
 
 /** Default line width in CSS pixels: fine, like a vector illustration. */
-export const LINE_WIDTH = 0.55;
+export const LINE_WIDTH = 0.28;
 
 /** All line materials, so their resolution can follow the window size. */
 const lineMaterials = new Set<{ mat: LineMaterial; width: number }>();
@@ -30,12 +30,31 @@ export function setLineResolution(width: number, height: number, ratio: number):
   viewHeight = height;
   for (const { mat, width: w } of lineMaterials) {
     mat.resolution.set(width * ratio, height * ratio);
-    mat.linewidth = w * ratio;
+    applyWidth(mat, w);
+  }
+}
+
+/**
+ * Lines thinner than one physical pixel break up into dots, so they are drawn
+ * one pixel wide but fainter in proportion: they read as thinner, yet stay
+ * continuous and crisp.
+ */
+function applyWidth(mat: LineMaterial, width: number): void {
+  const device = width * pixelRatio;
+  if (device < 1) {
+    mat.linewidth = 1;
+    mat.transparent = true;
+    mat.opacity = Math.max(0.35, device);
+  } else {
+    mat.linewidth = device;
+    mat.transparent = false;
+    mat.opacity = 1;
   }
 }
 
 export function lineMaterial(color: number | Color, width = LINE_WIDTH): LineMaterial {
-  const mat = new LineMaterial({ color, linewidth: width * pixelRatio, worldUnits: false });
+  const mat = new LineMaterial({ color, linewidth: 1, worldUnits: false });
+  applyWidth(mat, width);
   mat.resolution.set(viewWidth * pixelRatio, viewHeight * pixelRatio);
   lineMaterials.add({ mat, width });
   return mat;
