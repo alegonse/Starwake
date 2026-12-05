@@ -19,6 +19,8 @@ export const COLORS = {
   courier: 0x9dffb0,
   freighter: 0xffb86b,
   engine: 0xff9a3c,
+  raider: 0xff6f6a,
+  player: 0xdfe9ff,
 };
 
 const pts = (list: number[][]) => list.map(([x, y, z]) => new Vector3(x, y, z));
@@ -75,6 +77,55 @@ export function makeFreighter(): Group {
   }
   g.add(engineGlow(9, 6, 34.4, -7), engineGlow(9, 6, 34.4, 7));
   return g;
+}
+
+/**
+ * Raider: the pirates' fighter. A narrow blade of a body with two
+ * forward-swept fins, so it reads as hostile at a glance. About 36 m long.
+ */
+export function makeRaider(): Group {
+  const body = new ConvexGeometry(
+    mirrored([
+      [0, 0, -20],
+      [0, 3.5, 2],
+      [0, -3, 4],
+      [4.5, 0, 0],
+      [3.5, 1.5, 14],
+      [3.5, -1.5, 14],
+      [0, 2.5, 14],
+    ]),
+  );
+  const g = wireObject(body, COLORS.raider);
+  for (const side of [-1, 1]) {
+    const fin = new ConvexGeometry(
+      pts([
+        [side * 3.5, 0.6, 10],
+        [side * 3.5, -0.6, 10],
+        [side * 3.5, 0, -2],
+        [side * 17, 0.4, -9],
+        [side * 17, -0.4, -9],
+        [side * 15, 0, 1],
+      ]),
+    );
+    g.add(wireObject(fin, COLORS.raider));
+  }
+  g.add(engineGlow(5, 2.2, 14.3, 0));
+  return g;
+}
+
+/** The player's ship: a compact wedge. Seen only from outside when it breaks up. */
+export function makePlayerShip(): Group {
+  const hull = new ConvexGeometry(
+    mirrored([
+      [0, 0, -18],
+      [0, 3.5, 3],
+      [0, -2.5, 4],
+      [11, -0.5, 10],
+      [5, 2.5, 10],
+      [5, -2, 10],
+    ]),
+  );
+  return wireObject(hull, COLORS.player);
 }
 
 /**

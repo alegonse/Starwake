@@ -83,7 +83,7 @@ body.playing #app canvas {
   left: 50%;
   bottom: max(18px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  width: min(560px, 92vw);
+  width: min(700px, 60vw);
   padding: 10px 16px;
   background: var(--panel-bg);
   border: 1px solid var(--hud-dim);
@@ -93,9 +93,15 @@ body.playing #app canvas {
   color: var(--hud);
 }
 
+.gauges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 22px;
+}
+
 .gauge {
   display: grid;
-  grid-template-columns: 82px 1fr 74px;
+  grid-template-columns: 66px 1fr 58px;
   align-items: center;
   gap: 10px;
   margin: 3px 0;
@@ -118,6 +124,71 @@ body.playing #app canvas {
 .gauge .fill.throttle {
   background: var(--accent);
   box-shadow: 0 0 8px var(--accent);
+}
+
+.gauge .fill.shield {
+  background: #8fe8ff;
+}
+
+.gauge .fill.hull {
+  background: #dfe9ff;
+  box-shadow: 0 0 6px #dfe9ff;
+}
+
+.gauge .fill.hull.low {
+  background: #ff6f6a;
+  box-shadow: 0 0 8px #ff6f6a;
+}
+
+.gauge .fill.heat {
+  background: #ffb36b;
+  box-shadow: 0 0 6px #ffb36b;
+}
+
+.gauge .fill.heat.hot {
+  background: #ff6f6a;
+  box-shadow: 0 0 8px #ff6f6a;
+}
+
+.laser-gauge {
+  grid-column: 2;
+}
+
+#radar {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 160px;
+  height: 160px;
+}
+
+#damage-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, var(--flash, rgba(255, 90, 70, 0.55)) 100%);
+}
+
+.marker.pirate {
+  --c: #ff6f6a;
+}
+
+.marker .health {
+  position: absolute;
+  left: -17px;
+  top: 21px;
+  width: 34px;
+  height: 3px;
+  background: rgba(255, 111, 106, 0.25);
+}
+
+.marker .health div {
+  height: 100%;
+  background: var(--c);
+}
+
+.marker.edge .health {
+  display: none;
 }
 
 .gauge .value {
@@ -435,6 +506,26 @@ button.primary:hover {
   background: rgba(255, 210, 122, 0.12);
   color: var(--accent);
   font-size: 28px;
+}
+
+#touch-fire {
+  position: absolute;
+  right: calc(max(22px, env(safe-area-inset-right)) + 92px);
+  bottom: 150px;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 2px solid #ff6f6a;
+  background: rgba(255, 111, 106, 0.12);
+  color: #ff8f86;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  pointer-events: auto;
+}
+
+#touch-fire.active {
+  background: rgba(255, 111, 106, 0.35);
 }
 
 body:not(.playing) #touch-ui {

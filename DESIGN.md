@@ -152,6 +152,27 @@ Version 1 is complete at the end of step 6.
   the mouse (pointer offset acts as the stick); lines halved in width; the
   station's round parts redrawn in the NURBS-model style. Ships stay
   flat-sided until we design them properly.
+- **Step 2, Fight: built (2026-12-05)**, awaiting the owner's feedback.
+  - Lasers: hold the mouse button or Space (or FIRE on touch). In
+    point-to-fly they shoot towards the pointer, within a small cone, with a
+    gentle nudge onto a pirate when a shot would only just miss. Lasers heat up
+    and must cool down if they overheat.
+  - Pirates ("Raiders", red) appear in small groups of one to three, only
+    out in open space and one group at a time. They make attack runs, break
+    away, come round again, and flee when badly damaged.
+  - A **safe zone** around Ostara Ring: pirates never appear there and turn
+    away if you fly back to it. The courier and freighter are peaceful and
+    cannot be hit.
+  - Shields absorb hits and recharge after a few seconds; then the hull takes
+    damage.
+  - Destroyed ships break into tumbling wireframe pieces that fade away.
+  - **Losing your ship** shows it breaking up, then rescue drones bring you
+    back near Ostara Ring, fully repaired. The money penalty comes with
+    trading (step 5).
+  - HUD: shield, hull and laser heat gauges; red pirate markers with health
+    bars; a red (hull) or blue (shield) flash at the screen edges when hit;
+    a **radar** disc at the bottom left (forward is up; ▲ above you, ▼ below,
+    ● level).
 
 ## 9. Multiplayer: deferred
 
@@ -178,3 +199,6 @@ rewrite.
 - 2026-12-05: Point-to-fly steering by default, flight-stick as an option;
   one galaxy of about 100–200 systems; music for launch, docking, arrival,
   combat and cruising.
+- 2026-12-05: Step 2 defaults: fire towards the pointer; shields then hull;
+  pirates only outside a safe zone around the station; forgiving rescue on
+  losing the ship; our own radar design.

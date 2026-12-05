@@ -60,6 +60,18 @@ export function lineMaterial(color: number | Color, width = LINE_WIDTH): LineMat
   return mat;
 }
 
+/**
+ * A line material for short-lived things (beams, debris). Not tracked for
+ * window resizes, so it can be thrown away; it uses the current resolution.
+ */
+export function transientLineMaterial(color: number | Color, width = LINE_WIDTH): LineMaterial {
+  const mat = new LineMaterial({ color, linewidth: 1, worldUnits: false });
+  applyWidth(mat, width);
+  mat.transparent = true;
+  mat.resolution.set(viewWidth * pixelRatio, viewHeight * pixelRatio);
+  return mat;
+}
+
 /** Dark fill shared by all wireframe objects: it hides lines behind them. */
 const fillMaterial = new MeshBasicMaterial({
   color: 0x03050b,

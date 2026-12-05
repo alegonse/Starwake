@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { PLAYER } from '../config';
-import type { Controls, NpcShip, PlayerShip } from './types';
+import type { Body, Controls, NpcShip, PlayerShip } from './types';
 
 const tmpTarget = new Vector3();
 const tmpAxis = new Vector3();
@@ -39,13 +39,32 @@ export function stepPlayer(p: PlayerShip, c: Controls, dt: number): void {
   p.pos.addScaledVector(p.vel, dt);
 }
 
+const turnForward = new Vector3();
+const turnSideways = new Vector3();
+const turnBankUp = new Vector3();
+const turnTargetQ = new Quaternion();
+const turnMatrix = new Matrix4();
+const ORIGIN = new Vector3();
+
+/**
+ * Turn a body towards a direction at a limited rate, banking into the turn
+ * like an aircraft. `dir` must be normalised.
+ */
+export function turnTowards(b: Body, dir: Vector3, turnRate: number, dt: number, bank = 2.5): void {
+  turnForward.set(0, 0, -1).applyQuaternion(b.orient);
+  turnSideways.copy(dir).addScaledVector(turnForward, -dir.dot(turnForward));
+  turnBankUp.set(0, 1, 0).addScaledVector(turnSideways, bank).normalize();
+
+  // Orientation that faces `dir` (-Z forward, like the player).
+  turnMatrix.lookAt(ORIGIN, dir, turnBankUp);
+  turnTargetQ.setFromRotationMatrix(turnMatrix);
+
+  const angle = b.orient.angleTo(turnTargetQ);
+  if (angle > 1e-6) b.orient.slerp(turnTargetQ, Math.min(1, (turnRate * dt) / angle));
+}
+
 const npcDir = new Vector3();
 const npcForward = new Vector3();
-const npcSideways = new Vector3();
-const npcBankUp = new Vector3();
-const npcTargetQ = new Quaternion();
-const npcMatrix = new Matrix4();
-const ORIGIN = new Vector3();
 
 /** Advance a computer-controlled ship along its looping route. */
 export function stepNpc(n: NpcShip, dt: number): void {
@@ -55,19 +74,7 @@ export function stepNpc(n: NpcShip, dt: number): void {
     n.nextWaypoint = (n.nextWaypoint + 1) % n.route.length;
   }
   npcDir.normalize();
-
-  // Bank into turns: tilt "up" towards the side the ship is turning to.
-  npcForward.set(0, 0, -1).applyQuaternion(n.orient);
-  npcSideways.copy(npcDir).addScaledVector(npcForward, -npcDir.dot(npcForward));
-  npcBankUp.set(0, 1, 0).addScaledVector(npcSideways, 2.5).normalize();
-
-  // Orientation that faces the waypoint (-Z forward, like the player).
-  npcMatrix.lookAt(ORIGIN, npcDir, npcBankUp);
-  npcTargetQ.setFromRotationMatrix(npcMatrix);
-
-  const angle = n.orient.angleTo(npcTargetQ);
-  if (angle > 1e-6) n.orient.slerp(npcTargetQ, Math.min(1, (n.turnRate * dt) / angle));
-
+  turnTowards(n, npcDir, n.turnRate, dt);
   npcForward.set(0, 0, -1).applyQuaternion(n.orient);
   n.pos.addScaledVector(npcForward, n.speed * dt);
 }

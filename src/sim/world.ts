@@ -1,7 +1,17 @@
 import { Quaternion, Vector3 } from 'three';
-import { SYSTEM } from '../config';
+import { COMBAT, SYSTEM } from '../config';
+import { makePirate, spawnPosition, stepPirate, stepPlayerLasers } from './combat';
 import { stepNpc, stepPlayer } from './flight';
-import { makeBody, savePrevious, type Controls, type NpcShip, type PlayerShip } from './types';
+import {
+  makeBody,
+  savePrevious,
+  type Beam,
+  type Controls,
+  type GameEvent,
+  type NpcShip,
+  type Pirate,
+  type PlayerShip,
+} from './types';
 
 export const STATION_GEOMETRY = {
   hubRadius: 95,
@@ -10,7 +20,7 @@ export const STATION_GEOMETRY = {
   ringTube: 48,
 };
 
-/** The whole game state for step 1. Pure simulation: knows nothing about drawing. */
+/** The whole game state. Pure simulation: knows nothing about drawing. */
 export class World {
   readonly planetCenter = new Vector3(...SYSTEM.planet.center);
   readonly planetRadius = SYSTEM.planet.radius;
@@ -24,23 +34,24 @@ export class World {
   player: PlayerShip;
   npcs: NpcShip[];
 
+  pirates: Pirate[] = [];
+  beams: Beam[] = [];
+  /** Things that happened since the last time someone read them (see takeEvents). */
+  private events: GameEvent[] = [];
+
+  /** Seconds until the next group of pirates may appear. */
+  spawnTimer: number = COMBAT.spawn.firstDelay;
+  /** Seconds until the player is rescued after being destroyed; 0 while flying. */
+  respawnTimer = 0;
+  /** Where the player's ship was destroyed, for the camera to look at. */
+  readonly deathPos = new Vector3();
+  private wasSafe = true;
+
   /** Set during a step when the player bumps into something. */
   collision: 'planet' | 'station' | null = null;
 
   constructor() {
-    const start = new Vector3(...SYSTEM.playerStart);
-    // Face the station.
-    const facing = new Quaternion().setFromUnitVectors(
-      new Vector3(0, 0, -1),
-      this.stationPos.clone().sub(start).normalize(),
-    );
-    this.player = {
-      ...makeBody(start, facing),
-      vel: new Vector3(),
-      angVel: new Vector3(),
-      speed: 0,
-      throttle: 0,
-    };
+    this.player = this.freshPlayer();
 
     const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
     this.npcs = [
@@ -51,6 +62,45 @@ export class World {
         v(-600, -150, 1500), v(-6000, -2600, -9000), v(-9000, -3500, -16000), v(-2000, -900, -2500),
       ]),
     ];
+  }
+
+  private freshPlayer(): PlayerShip {
+    const start = new Vector3(...SYSTEM.playerStart);
+    // Face the station.
+    const facing = new Quaternion().setFromUnitVectors(
+      new Vector3(0, 0, -1),
+      this.stationPos.clone().sub(start).normalize(),
+    );
+    return {
+      ...makeBody(start, facing),
+      vel: new Vector3(),
+      angVel: new Vector3(),
+      speed: 0,
+      throttle: 0,
+      shield: COMBAT.player.shieldMax,
+      hull: COMBAT.player.hullMax,
+      heat: 0,
+      overheated: false,
+      fireCooldown: 0,
+      lastHitTime: -99,
+      nextGun: 0,
+    };
+  }
+
+  get playerAlive(): boolean {
+    return this.respawnTimer <= 0;
+  }
+
+  /** Inside the station's protected zone, where pirates don't follow. */
+  get playerSafe(): boolean {
+    return this.distanceToStation() < COMBAT.safeZoneRadius;
+  }
+
+  /** Hand over (and forget) everything that happened since the last call. */
+  takeEvents(): GameEvent[] {
+    const e = this.events;
+    this.events = [];
+    return e;
   }
 
   private makeNpc(
@@ -71,15 +121,105 @@ export class World {
     this.time += dt;
     savePrevious(this.player);
     for (const n of this.npcs) savePrevious(n);
+    for (const p of this.pirates) savePrevious(p);
     this.prevStationAngle = this.stationAngle;
 
-    stepPlayer(this.player, c, dt);
+    const alive = this.playerAlive;
+    if (alive) {
+      stepPlayer(this.player, c, dt);
+    } else {
+      // Wreckage drifts while the rescue is on its way.
+      this.player.vel.multiplyScalar(Math.exp(-0.8 * dt));
+      this.player.pos.addScaledVector(this.player.vel, dt);
+    }
     for (const n of this.npcs) stepNpc(n, dt);
     this.stationAngle += SYSTEM.station.spin * dt;
 
     this.collision = null;
-    this.collidePlanet();
-    this.collideStation();
+    if (alive) {
+      this.collidePlanet();
+      this.collideStation();
+    }
+
+    this.stepCombat(c, alive, dt);
+  }
+
+  private stepCombat(c: Controls, alive: boolean, dt: number): void {
+    const player = this.player;
+    const safe = this.playerSafe;
+
+    // Shields recharge a little while after the last hit.
+    if (alive && this.time - player.lastHitTime > COMBAT.player.shieldRechargeDelay) {
+      player.shield = Math.min(COMBAT.player.shieldMax, player.shield + COMBAT.player.shieldRecharge * dt);
+    }
+
+    if (alive) stepPlayerLasers(player, c, this.pirates, this.beams, this.events, dt);
+    for (const p of this.pirates) stepPirate(p, player, alive, safe, this.beams, this.events, this.time, dt);
+
+    // Destroyed pirates explode; those that got away disappear.
+    for (let i = this.pirates.length - 1; i >= 0; i--) {
+      const p = this.pirates[i];
+      const dist = p.pos.distanceTo(player.pos);
+      if (p.hull <= 0) {
+        this.events.push({
+          type: 'explosion', id: p.id, pos: p.pos.clone(), vel: p.vel.clone(), orient: p.orient.clone(), model: 'raider',
+        });
+        this.events.push({ type: 'kill' });
+        this.pirates.splice(i, 1);
+      } else if ((p.state === 'flee' && dist > 9000) || dist > 16000) {
+        this.pirates.splice(i, 1);
+      }
+    }
+
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      this.beams[i].ttl -= dt;
+      if (this.beams[i].ttl <= 0) this.beams.splice(i, 1);
+    }
+
+    // Reaching the station's protected zone sends pirates away.
+    if (alive && safe && !this.wasSafe && this.pirates.length > 0) this.events.push({ type: 'safeZone' });
+    this.wasSafe = safe;
+
+    // New pirates now and then, only out in open space and one group at a time.
+    if (alive && !safe && this.pirates.length === 0) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        const count = 1 + Math.floor(Math.random() * COMBAT.spawn.maxGroup);
+        for (let i = 0; i < count; i++) {
+          const pos = spawnPosition(player, i);
+          this.pirates.push(makePirate(pos, player.pos.clone().sub(pos)));
+        }
+        this.events.push({ type: 'pirates', count });
+        const s = COMBAT.spawn;
+        this.spawnTimer = s.minDelay + Math.random() * (s.maxDelay - s.minDelay);
+      }
+    }
+
+    // Losing the ship.
+    if (alive && player.hull <= 0) {
+      this.respawnTimer = COMBAT.respawnDelay;
+      this.deathPos.copy(player.pos);
+      player.throttle = 0;
+      player.speed = 0;
+      this.events.push({
+        type: 'explosion', id: 'player', pos: player.pos.clone(), vel: player.vel.clone(), orient: player.orient.clone(), model: 'player',
+      });
+      this.events.push({ type: 'destroyed' });
+    }
+
+    // Rescue: back near the station, good as new.
+    if (!alive) {
+      this.respawnTimer -= dt;
+      if (this.respawnTimer <= 0) {
+        this.respawnTimer = 0;
+        this.player = this.freshPlayer();
+        this.pirates = [];
+        this.beams = [];
+        this.spawnTimer = COMBAT.spawn.firstDelay;
+        this.wasSafe = true;
+        this.events.push({ type: 'respawned' });
+      }
+    }
   }
 
   /** Keep the player out of the planet. */

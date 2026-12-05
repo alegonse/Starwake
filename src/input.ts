@@ -1,5 +1,6 @@
 import { PLAYER } from './config';
 import type { Settings } from './settings';
+import { Vector3 } from 'three';
 import type { Controls } from './sim/types';
 
 const GAME_KEYS = new Set([
@@ -58,6 +59,8 @@ export class Input {
   private touchStickId: number | null = null;
   private touchOrigin = { x: 0, y: 0 };
   private touchThrottle = 0;
+  private mouseFire = false;
+  private touchFire = false;
 
   constructor(
     private readonly canvas: HTMLElement,
@@ -96,6 +99,15 @@ export class Input {
       },
       { passive: false },
     );
+
+    // Fire: hold the main mouse button over the game.
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button === 0) this.mouseFire = true;
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse' && e.button === 0) this.mouseFire = false;
+    });
+    window.addEventListener('blur', () => (this.mouseFire = this.touchFire = false));
 
     this.setupTouch();
   }
@@ -163,6 +175,20 @@ export class Input {
     };
     hold('touch-thr-up', 1);
     hold('touch-thr-down', -1);
+
+    const fire = document.getElementById('touch-fire')!;
+    fire.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.touchFire = true;
+      fire.classList.add('active');
+    });
+    const stopFire = () => {
+      this.touchFire = false;
+      fire.classList.remove('active');
+    };
+    fire.addEventListener('pointerup', stopFire);
+    fire.addEventListener('pointercancel', stopFire);
+    fire.addEventListener('pointerleave', stopFire);
   }
 
   private setTouchMode(on: boolean): void {
@@ -188,6 +214,19 @@ export class Input {
 
   exitPointerLock(): void {
     if (this.pointerLocked) document.exitPointerLock();
+  }
+
+  /**
+   * In point-to-fly with the mouse, shots go towards the pointer: its
+   * position in -1..1 screen coordinates (x right, y up), or null.
+   */
+  aimPoint(): { x: number; y: number } | null {
+    if (this.settings().steering !== 'point' || this.usingTouch || this.pointerLocked || !this.pointer.active) return null;
+    const half = Math.min(window.innerWidth, window.innerHeight) * POINT_RANGE;
+    return {
+      x: (this.pointer.x * half) / (window.innerWidth / 2),
+      y: -(this.pointer.y * half) / (window.innerHeight / 2),
+    };
   }
 
   /** Read the current input as Controls. Call once per frame. */
@@ -235,6 +274,9 @@ export class Input {
       throttleRate: clamp(k('KeyW') - k('KeyS') + this.touchThrottle, -1, 1),
       throttleImpulse: this.wheel * PLAYER.throttleStep,
       fullStop: this.fullStop,
+      fire: this.mouseFire || this.touchFire || this.keys.has('Space'),
+      // Straight ahead; the game aims at the pointer instead in point-to-fly.
+      aim: new Vector3(0, 0, -1),
     };
     this.wheel = 0;
     this.fullStop = false;

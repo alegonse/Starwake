@@ -36,3 +36,57 @@ export const SYSTEM = {
   sunDirection: [0.9, 0.35, 0.25] as [number, number, number],
   playerStart: [120, 140, 2800] as [number, number, number],
 };
+
+/** Combat tuning for step 2. Damage and health in points; times in seconds. */
+export const COMBAT = {
+  /** Around Ostara Ring pirates break off: the station protects you. */
+  safeZoneRadius: 3300,
+
+  player: {
+    shieldMax: 100,
+    hullMax: 100,
+    /** Shield points per second, once you haven't been hit for a moment. */
+    shieldRecharge: 9,
+    shieldRechargeDelay: 3,
+    hitRadius: 18,
+  },
+
+  laser: {
+    damage: 11,
+    interval: 0.13,
+    range: 2600,
+    /** Shots can go up to this angle (radians) away from the nose, towards the pointer. */
+    aimCone: 0.2, assist: 0.05,
+    heatPerShot: 0.055,
+    coolPerSecond: 0.32,
+    /** After overheating, the lasers work again once heat drops below this. */
+    recoverBelow: 0.35,
+    /** How long a beam stays visible. */
+    beamTime: 0.07,
+  },
+
+  pirate: {
+    shieldMax: 30,
+    hullMax: 40,
+    speed: 230,
+    turnRate: 1.5,
+    hitRadius: 26,
+    fireInterval: 0.55,
+    damage: 6,
+    range: 1900,
+    /** Random aiming error, in radians. */
+    spread: 0.035,
+    /** They flee when their hull falls below this share. */
+    fleeBelow: 0.3,
+  },
+
+  spawn: {
+    firstDelay: 12,
+    minDelay: 25,
+    maxDelay: 45,
+    distance: 3800,
+    maxGroup: 3,
+  },
+
+  respawnDelay: 3.5,
+};

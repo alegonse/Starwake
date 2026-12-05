@@ -1,6 +1,8 @@
 import {
   Group,
   HalfFloatType,
+  Matrix4,
+  Mesh,
   PerspectiveCamera,
   Quaternion,
   Scene,
@@ -13,15 +15,24 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import type { Body } from '../sim/types';
+import type { Body, GameEvent } from '../sim/types';
 import type { World } from '../sim/world';
-import { makeCourier, makeFreighter, makeStation } from './models';
+import { EFFECT_COLORS, Effects } from './effects';
+import { COLORS, makeCourier, makeFreighter, makePlayerShip, makeRaider, makeStation } from './models';
 import { Planet } from './planet';
 import { Dust, Starfield, Sun } from './space';
 import { setLineResolution, updateSilhouettes } from './wire';
 
 const tmpQ = new Quaternion();
 const tmpV = new Vector3();
+
+/** Free a model's GPU memory once it is no longer drawn. */
+function disposeModel(model: Group): void {
+  model.traverse((obj) => {
+    if (obj instanceof Mesh) obj.geometry.dispose();
+    if ((obj as { isLineSegments2?: boolean }).isLineSegments2) (obj as Mesh).geometry.dispose();
+  });
+}
 
 function placeInterpolated(obj: Group | PerspectiveCamera, b: Body, alpha: number): void {
   obj.position.lerpVectors(b.prevPos, b.pos, alpha);
@@ -41,7 +52,13 @@ export class View {
   private readonly planet: Planet;
   private readonly station: Group;
   private readonly npcModels = new Map<string, Group>();
+  private readonly pirateModels = new Map<string, Group>();
+  private readonly effects: Effects;
   private glow = 0.2;
+  /** Camera shake after taking a hit, fading quickly. */
+  private shake = 0;
+  /** While the player's ship is lost: where the camera watches from. */
+  private readonly deathCamera = new Vector3();
 
   constructor(container: HTMLElement, world: World) {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -65,6 +82,8 @@ export class View {
       this.npcModels.set(n.id, model);
       this.scene.add(model);
     }
+
+    this.effects = new Effects(this.scene);
 
     // The glow path renders into its own image; give it 4x antialiasing so
     // lines stay smooth (the default image has none).
@@ -103,8 +122,50 @@ export class View {
     this.stars.setPixelRatio(ratio);
   }
 
-  render(world: World, alpha: number): void {
-    placeInterpolated(this.camera, world.player, alpha);
+  /** React to what happened in the simulation: sparks, explosions, shake. */
+  handleEvents(events: GameEvent[]): void {
+    for (const e of events) {
+      switch (e.type) {
+        case 'hit':
+          if (e.target === 'pirate') this.effects.spark(e.pos, EFFECT_COLORS.sparkHull, 8, 50);
+          break;
+        case 'playerHit':
+          this.shake = Math.min(1.5, this.shake + (e.shieldOnly ? 0.5 : 1));
+          break;
+        case 'explosion': {
+          const model = e.model === 'raider' ? makeRaider() : makePlayerShip();
+          const color = e.model === 'raider' ? COLORS.raider : COLORS.player;
+          this.effects.explode(model, color, e.pos, e.vel, e.orient, e.model === 'raider' ? 8 : 10);
+          disposeModel(model);
+          if (e.model === 'player') {
+            // Pull the camera back and up to watch the ship break apart.
+            const back = new Vector3(0, 0, 1).applyQuaternion(e.orient);
+            const up = new Vector3(0, 1, 0).applyQuaternion(e.orient);
+            this.deathCamera.copy(e.pos).addScaledVector(back, 110).addScaledVector(up, 45);
+            this.shake = 1.5;
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+
+  render(world: World, alpha: number, dt = 0): void {
+    if (world.playerAlive) {
+      placeInterpolated(this.camera, world.player, alpha);
+    } else {
+      this.camera.position.copy(this.deathCamera);
+      const m = new Matrix4().lookAt(this.deathCamera, world.deathPos, new Vector3(0, 1, 0));
+      this.camera.quaternion.setFromRotationMatrix(m);
+    }
+    if (this.shake > 0.01 && dt > 0) {
+      const a = this.shake * 0.012;
+      tmpQ.setFromAxisAngle(tmpV.set(Math.random() - 0.5, Math.random() - 0.5, 0).normalize(), a * Math.random());
+      this.camera.quaternion.multiply(tmpQ);
+      this.shake *= Math.exp(-5 * dt);
+    }
     const cam = this.camera.position;
 
     this.stars.follow(cam);
@@ -119,7 +180,28 @@ export class View {
       if (model) placeInterpolated(model, n, alpha);
     }
 
-    this.dust.update(cam, world.player.vel);
+    // Pirates come and go: create and remove their models to match.
+    for (const p of world.pirates) {
+      let model = this.pirateModels.get(p.id);
+      if (!model) {
+        model = makeRaider();
+        this.pirateModels.set(p.id, model);
+        this.scene.add(model);
+      }
+      placeInterpolated(model, p, alpha);
+    }
+    for (const [id, model] of this.pirateModels) {
+      if (!world.pirates.some((p) => p.id === id)) {
+        this.scene.remove(model);
+        disposeModel(model);
+        this.pirateModels.delete(id);
+      }
+    }
+
+    this.effects.setBeams(world.beams);
+    this.effects.update(dt);
+
+    this.dust.update(cam, world.playerAlive ? world.player.vel : tmpV.set(0, 0, 0));
 
     // Outlines of curved objects depend on the viewpoint: refresh them.
     this.scene.updateMatrixWorld();

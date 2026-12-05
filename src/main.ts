@@ -1,4 +1,5 @@
 import './style.css';
+import { Vector3 } from 'three';
 import { SIM_DT, SYSTEM } from './config';
 import { Input } from './input';
 import { View } from './render/view';
@@ -145,6 +146,7 @@ function checkDockingHint(): void {
 
 // Main loop: the simulation runs in fixed steps; drawing happens every frame.
 let last = performance.now();
+const aimDir = new Vector3();
 let accumulator = 0;
 
 function frame(now: number): void {
@@ -155,19 +157,29 @@ function frame(now: number): void {
   if (mode === 'playing') {
     accumulator += dt;
     const controls = input.sample(dt);
+    // Point-to-fly: shoot towards the pointer (the game limits how far off-centre).
+    const aimPoint = input.aimPoint();
+    if (aimPoint) {
+      aimDir.set(aimPoint.x, aimPoint.y, 0.5).unproject(view.camera).sub(view.camera.position).normalize();
+      controls.aim.copy(aimDir.applyQuaternion(view.camera.quaternion.clone().invert()));
+    }
     let steps = 0;
     while (accumulator >= SIM_DT && steps < 6) {
       world.step(controls, SIM_DT);
       controls.throttleImpulse = 0;
       controls.fullStop = false;
+      if (!world.playerAlive) controls.fire = false;
       accumulator -= SIM_DT;
       steps++;
     }
     if (steps === 6) accumulator = 0;
     checkDockingHint();
+    const events = world.takeEvents();
+    view.handleEvents(events);
+    hud.handleEvents(events);
   }
 
-  view.render(world, mode === 'playing' ? accumulator / SIM_DT : 1);
+  view.render(world, mode === 'playing' ? accumulator / SIM_DT : 1, mode === 'playing' ? dt : 0);
   hud.update(world, view.camera, input, settings, mode === 'playing' ? dt : 0);
 }
 

@@ -14,7 +14,51 @@ export interface PlayerShip extends Body {
   angVel: Vector3;
   speed: number;
   throttle: number;
+  shield: number;
+  hull: number;
+  /** Laser heat, 0..1. */
+  heat: number;
+  overheated: boolean;
+  fireCooldown: number;
+  /** Game time of the last hit taken, for the shield recharge delay. */
+  lastHitTime: number;
+  /** Alternates the firing gun, left and right. */
+  nextGun: number;
 }
+
+export type PirateState = 'approach' | 'attack' | 'breakaway' | 'flee';
+
+export interface Pirate extends Body {
+  id: string;
+  vel: Vector3;
+  speed: number;
+  shield: number;
+  hull: number;
+  state: PirateState;
+  stateTime: number;
+  fireCooldown: number;
+  breakDir: Vector3;
+}
+
+/** A laser beam, kept for a moment so it can be drawn. */
+export interface Beam {
+  from: Vector3;
+  to: Vector3;
+  owner: 'player' | 'pirate';
+  ttl: number;
+}
+
+/** Things that happened during a step, for the HUD, sounds and effects. */
+export type GameEvent =
+  | { type: 'pirates'; count: number }
+  | { type: 'hit'; pos: Vector3; target: 'player' | 'pirate' }
+  | { type: 'playerHit'; shieldOnly: boolean }
+  | { type: 'explosion'; id: string; pos: Vector3; vel: Vector3; orient: Quaternion; model: 'raider' | 'player' }
+  | { type: 'kill' }
+  | { type: 'overheat' }
+  | { type: 'safeZone' }
+  | { type: 'destroyed' }
+  | { type: 'respawned' };
 
 export interface NpcShip extends Body {
   id: string;
@@ -40,6 +84,10 @@ export interface Controls {
   throttleImpulse: number;
   /** Request to set the throttle to zero. */
   fullStop: boolean;
+  /** Fire the lasers this step. */
+  fire: boolean;
+  /** Where to shoot, as a direction in the ship's own frame (-Z is straight ahead). */
+  aim: Vector3;
 }
 
 export function makeBody(pos: Vector3, orient = new Quaternion()): Body {
