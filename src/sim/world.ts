@@ -1,11 +1,11 @@
 import { Quaternion, Vector3 } from 'three';
 import { COMBAT, SYSTEM } from '../config';
-import { makePirate, spawnPosition, stepPirate, stepPlayerLasers } from './combat';
+import { makePirate, spawnPosition, stepBolts, stepPirate, stepPlayerLasers } from './combat';
 import { stepNpc, stepPlayer } from './flight';
 import {
   makeBody,
   savePrevious,
-  type Beam,
+  type Bolt,
   type Controls,
   type GameEvent,
   type NpcShip,
@@ -35,7 +35,7 @@ export class World {
   npcs: NpcShip[];
 
   pirates: Pirate[] = [];
-  beams: Beam[] = [];
+  bolts: Bolt[] = [];
   /** Things that happened since the last time someone read them (see takeEvents). */
   private events: GameEvent[] = [];
 
@@ -153,8 +153,9 @@ export class World {
       player.shield = Math.min(COMBAT.player.shieldMax, player.shield + COMBAT.player.shieldRecharge * dt);
     }
 
-    if (alive) stepPlayerLasers(player, c, this.pirates, this.beams, this.events, dt);
-    for (const p of this.pirates) stepPirate(p, player, alive, safe, this.beams, this.events, this.time, dt);
+    if (alive) stepPlayerLasers(player, c, this.bolts, this.events, dt);
+    for (const p of this.pirates) stepPirate(p, player, alive, safe, this.bolts, dt);
+    stepBolts(this.bolts, player, alive, this.pirates, this.events, this.time, dt);
 
     // Destroyed pirates explode; those that got away disappear.
     for (let i = this.pirates.length - 1; i >= 0; i--) {
@@ -169,11 +170,6 @@ export class World {
       } else if ((p.state === 'flee' && dist > 9000) || dist > 16000) {
         this.pirates.splice(i, 1);
       }
-    }
-
-    for (let i = this.beams.length - 1; i >= 0; i--) {
-      this.beams[i].ttl -= dt;
-      if (this.beams[i].ttl <= 0) this.beams.splice(i, 1);
     }
 
     // Reaching the station's protected zone sends pirates away.
@@ -214,7 +210,7 @@ export class World {
         this.respawnTimer = 0;
         this.player = this.freshPlayer();
         this.pirates = [];
-        this.beams = [];
+        this.bolts = [];
         this.spawnTimer = COMBAT.spawn.firstDelay;
         this.wasSafe = true;
         this.events.push({ type: 'respawned' });

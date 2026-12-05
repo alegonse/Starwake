@@ -56,26 +56,29 @@ export const COMBAT = {
     interval: 0.13,
     range: 2600,
     /** Shots can go up to this angle (radians) away from the nose, towards the pointer. */
-    aimCone: 0.2, assist: 0.05,
+    aimCone: 0.2,
+    /** Bolt speed in m/s (on top of the ship's own speed). They take time to arrive. */
+    boltSpeed: 1500,
+    /** Both guns aim at a point this far ahead, so their bolts converge. */
+    convergence: 1200,
     heatPerShot: 0.055,
     coolPerSecond: 0.32,
     /** After overheating, the lasers work again once heat drops below this. */
     recoverBelow: 0.35,
-    /** How long a beam stays visible. */
-    beamTime: 0.07,
   },
 
   pirate: {
     shieldMax: 30,
     hullMax: 40,
-    speed: 230,
-    turnRate: 1.5,
+    speed: 285,
+    turnRate: 1.95,
     hitRadius: 26,
-    fireInterval: 0.55,
+    fireInterval: 0.42,
     damage: 6,
     range: 1900,
+    boltSpeed: 1150,
     /** Random aiming error, in radians. */
-    spread: 0.035,
+    spread: 0.022,
     /** They flee when their hull falls below this share. */
     fleeBelow: 0.3,
   },

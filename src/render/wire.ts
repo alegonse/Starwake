@@ -72,6 +72,11 @@ export function transientLineMaterial(color: number | Color, width = LINE_WIDTH)
   return mat;
 }
 
+/** Current drawing size in CSS pixels and the device pixel ratio. */
+export function currentResolution(): { width: number; height: number; ratio: number } {
+  return { width: viewWidth, height: viewHeight, ratio: pixelRatio };
+}
+
 /** Dark fill shared by all wireframe objects: it hides lines behind them. */
 const fillMaterial = new MeshBasicMaterial({
   color: 0x03050b,

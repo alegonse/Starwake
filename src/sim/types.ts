@@ -40,12 +40,16 @@ export interface Pirate extends Body {
   breakDir: Vector3;
 }
 
-/** A laser beam, kept for a moment so it can be drawn. */
-export interface Beam {
-  from: Vector3;
-  to: Vector3;
+/** A laser bolt in flight: a short glowing tracer that takes time to arrive. */
+export interface Bolt {
+  pos: Vector3;
+  prevPos: Vector3;
+  /** Where it was fired from (the tracer never reaches behind this). */
+  origin: Vector3;
+  vel: Vector3;
   owner: 'player' | 'pirate';
-  ttl: number;
+  /** Seconds left before it fizzles out. */
+  life: number;
 }
 
 /** Things that happened during a step, for the HUD, sounds and effects. */

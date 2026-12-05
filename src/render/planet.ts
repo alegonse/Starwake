@@ -1,12 +1,7 @@
-import {
-  AdditiveBlending,
-  BackSide,
-  Group,
-  Mesh,
-  ShaderMaterial,
-  SphereGeometry,
-  Vector3,
-} from 'three';
+import { Group, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { lineMaterial } from './wire';
 
 /** Shared GLSL: smooth 3D value noise and a layered version of it. */
 const NOISE = /* glsl */ `
@@ -46,140 +41,119 @@ const NOISE = /* glsl */ `
 
 const planetVertex = /* glsl */ `
   varying vec3 vDir;
-  varying vec3 vWorldNormal;
-  varying vec3 vWorldPos;
   void main() {
     vDir = normalize(position);
-    vWorldNormal = normalize(mat3(modelMatrix) * normal);
-    vec4 wp = modelMatrix * vec4(position, 1.0);
-    vWorldPos = wp.xyz;
-    gl_Position = projectionMatrix * viewMatrix * wp;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
+/**
+ * Flat, cartoon-style surface: solid colour areas with crisp edges, and no
+ * lighting at all (no shading, shadows or highlights), to match the flat
+ * look of the ships and station.
+ */
 const planetFragment = /* glsl */ `
-  uniform vec3 sunDir;
   uniform float time;
   varying vec3 vDir;
-  varying vec3 vWorldNormal;
-  varying vec3 vWorldPos;
   ${NOISE}
-  void main() {
-    vec3 n = normalize(vWorldNormal);
-    vec3 dir = normalize(vDir);
-    vec3 viewDir = normalize(cameraPosition - vWorldPos);
 
-    // Terrain height.
+  // A crisp but antialiased edge between two colour areas.
+  float edge(float value, float threshold) {
+    float w = max(fwidth(value), 1e-4);
+    return smoothstep(threshold - w, threshold + w, value);
+  }
+
+  void main() {
+    vec3 dir = normalize(vDir);
     float h = layered(dir * 2.4);
     float sea = 0.5;
 
-    vec3 col;
-    float isLand = step(sea, h);
-    if (h < sea) {
-      float depth = smoothstep(sea - 0.18, sea, h);
-      col = mix(vec3(0.02, 0.07, 0.22), vec3(0.05, 0.27, 0.42), depth);
-    } else {
-      float e = smoothstep(sea, sea + 0.22, h);
-      vec3 low = vec3(0.16, 0.38, 0.17);
-      vec3 mid = vec3(0.42, 0.42, 0.22);
-      vec3 high = vec3(0.55, 0.52, 0.48);
-      col = e < 0.5 ? mix(low, mid, e * 2.0) : mix(mid, high, (e - 0.5) * 2.0);
-      col = mix(vec3(0.68, 0.62, 0.42), col, smoothstep(0.0, 0.02, h - sea)); // beaches
-    }
+    // Two flat ocean tones: deep and shallow.
+    vec3 col = mix(vec3(0.04, 0.16, 0.36), vec3(0.08, 0.30, 0.48), edge(h, sea - 0.06));
+    // Land in three flat bands: lowland, upland, mountains.
+    vec3 land = vec3(0.20, 0.44, 0.22);
+    land = mix(land, vec3(0.44, 0.44, 0.24), edge(h, sea + 0.08));
+    land = mix(land, vec3(0.56, 0.53, 0.48), edge(h, sea + 0.17));
+    col = mix(col, land, edge(h, sea));
 
-    // Ice caps.
+    // Flat ice caps.
     float lat = abs(dir.y) + (layered(dir * 6.0) - 0.5) * 0.15;
-    col = mix(col, vec3(0.86, 0.9, 0.95), smoothstep(0.8, 0.86, lat));
+    col = mix(col, vec3(0.56, 0.60, 0.64), edge(lat, 0.82));
 
-    // Sunlight with a soft terminator.
-    float sunDot = dot(n, sunDir);
-    float light = smoothstep(-0.08, 0.35, sunDot) * 0.82 + 0.02;
-    vec3 lit = col * light;
-
-    // Sun glint on the oceans.
-    vec3 halfV = normalize(sunDir + viewDir);
-    float glint = pow(max(dot(n, halfV), 0.0), 60.0) * (1.0 - isLand) * smoothstep(0.0, 0.2, sunDot);
-    lit += vec3(1.0, 0.9, 0.7) * glint * 0.6;
-
-    // Warm city lights on the night side.
-    float night = 1.0 - smoothstep(-0.2, 0.05, sunDot);
-    float cities = step(0.82, vnoise(dir * 180.0)) * smoothstep(0.55, 0.65, layered(dir * 9.0));
-    lit += vec3(1.0, 0.72, 0.35) * cities * isLand * night * 0.55;
-
-    // Clouds, slowly drifting.
+    // Flat clouds with clean edges, slowly drifting.
     vec3 cdir = dir;
     float ca = time * 0.004;
     cdir.xz = mat2(cos(ca), -sin(ca), sin(ca), cos(ca)) * cdir.xz;
-    float clouds = smoothstep(0.52, 0.72, layered(cdir * 3.3 + vec3(5.0)));
-    lit = mix(lit, vec3(0.7) * light, clouds * 0.7);
+    float clouds = edge(layered(cdir * 3.3 + vec3(5.0)), 0.6);
+    col = mix(col, vec3(0.55, 0.58, 0.62), clouds * 0.9);
 
-    // Atmospheric haze at the edge of the disc.
-    float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
-    lit += vec3(0.2, 0.42, 0.8) * rim * smoothstep(-0.2, 0.5, sunDot) * 0.45;
-
-    gl_FragColor = vec4(lit, 1.0);
+    gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
 `;
 
-const atmoVertex = /* glsl */ `
-  varying vec3 vWorldNormal;
-  varying vec3 vWorldPos;
-  void main() {
-    vWorldNormal = normalize(mat3(modelMatrix) * normal);
-    vec4 wp = modelMatrix * vec4(position, 1.0);
-    vWorldPos = wp.xyz;
-    gl_Position = projectionMatrix * viewMatrix * wp;
-  }
-`;
-
-const atmoFragment = /* glsl */ `
-  uniform vec3 sunDir;
-  varying vec3 vWorldNormal;
-  varying vec3 vWorldPos;
-  void main() {
-    vec3 n = normalize(vWorldNormal);
-    vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    // Back faces: brightest just outside the planet's edge, fading outwards.
-    float edge = clamp(dot(n, viewDir) + 0.35, 0.0, 1.0);
-    float glow = pow(edge, 4.0);
-    float day = smoothstep(-0.35, 0.5, dot(n, sunDir));
-    gl_FragColor = vec4(vec3(0.25, 0.5, 0.95) * glow * (0.1 + day) * 0.8, 1.0);
-  }
-`;
+const OUTLINE_SAMPLES = 360;
 
 export class Planet {
   readonly group = new Group();
   private readonly surface: ShaderMaterial;
+  /** The planet's outline as seen from the camera: an exact circle. */
+  private readonly outline: LineSegments2;
+  /** A flat band of atmosphere just outside the outline. */
+  private readonly atmosphere: Mesh;
+  private readonly center: Vector3;
+  private readonly radius: number;
 
-  constructor(center: Vector3, radius: number, sunDir: Vector3) {
+  constructor(center: Vector3, radius: number) {
+    this.center = center.clone();
+    this.radius = radius;
     this.surface = new ShaderMaterial({
-      uniforms: { sunDir: { value: sunDir.clone() }, time: { value: 0 } },
+      uniforms: { time: { value: 0 } },
       vertexShader: planetVertex,
       fragmentShader: planetFragment,
     });
-    const body = new Mesh(new SphereGeometry(radius, 96, 64), this.surface);
+    const body = new Group();
+    body.add(new Mesh(new SphereGeometry(radius, 128, 96), this.surface));
+    body.position.copy(center);
+    // A gentle axial tilt.
+    body.rotation.set(0.25, 0, 0.18);
     this.group.add(body);
 
-    const atmo = new Mesh(
-      new SphereGeometry(radius * 1.045, 64, 48),
-      new ShaderMaterial({
-        uniforms: { sunDir: { value: sunDir.clone() } },
-        vertexShader: atmoVertex,
-        fragmentShader: atmoFragment,
-        side: BackSide,
-        blending: AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
+    // Unit circle in the XY plane, scaled and turned to face the camera each frame.
+    const pts: number[] = [];
+    for (let i = 0; i < OUTLINE_SAMPLES; i++) {
+      const a0 = (i / OUTLINE_SAMPLES) * Math.PI * 2;
+      const a1 = ((i + 1) / OUTLINE_SAMPLES) * Math.PI * 2;
+      pts.push(Math.cos(a0), Math.sin(a0), 0, Math.cos(a1), Math.sin(a1), 0);
+    }
+    const geo = new LineSegmentsGeometry();
+    geo.setPositions(pts);
+    this.outline = new LineSegments2(geo, lineMaterial(0x9fd8ff));
+    this.outline.frustumCulled = false;
+    this.group.add(this.outline);
+
+    this.atmosphere = new Mesh(
+      new RingGeometry(1, 1.022, 360, 1),
+      new MeshBasicMaterial({ color: 0x6fb6ff, transparent: true, opacity: 0.22, depthWrite: false }),
     );
-    this.group.add(atmo);
-    this.group.position.copy(center);
-    // A gentle axial tilt.
-    this.group.rotation.set(0.25, 0, 0.18);
+    this.atmosphere.frustumCulled = false;
+    this.group.add(this.atmosphere);
   }
 
-  update(time: number): void {
+  update(time: number, camera: Vector3): void {
     this.surface.uniforms.time.value = time;
+
+    // From the camera, a sphere's edge is a circle: find its centre and size.
+    const toCam = camera.clone().sub(this.center);
+    const d = Math.max(toCam.length(), this.radius * 1.0001);
+    const k = (this.radius * this.radius) / (d * d);
+    const circleCentre = this.center.clone().addScaledVector(toCam, k);
+    const circleRadius = this.radius * Math.sqrt(1 - k);
+    const facing = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), toCam.normalize());
+    for (const obj of [this.outline, this.atmosphere]) {
+      obj.position.copy(circleCentre);
+      obj.quaternion.copy(facing);
+      obj.scale.setScalar(circleRadius);
+    }
   }
 }

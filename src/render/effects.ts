@@ -17,39 +17,87 @@ import {
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
-import type { Beam } from '../sim/types';
-import { LINE_WIDTH, lineMaterial, transientLineMaterial } from './wire';
+import type { Bolt } from '../sim/types';
+import { currentResolution, LINE_WIDTH, transientLineMaterial } from './wire';
 
 export const EFFECT_COLORS = {
-  playerBeam: 0xd8fbff,
-  pirateBeam: 0xff7a4a,
   sparkShield: 0x8fe8ff,
   sparkHull: 0xffc27a,
 };
 
-const MAX_BEAMS = 48;
+/** Tracer colours: a bright head fading to a dim tail. */
+const TRACER = {
+  player: { head: new Color(0.85, 1, 1), tail: new Color(0.05, 0.45, 0.7) },
+  pirate: { head: new Color(1, 0.88, 0.6), tail: new Color(0.75, 0.15, 0.05) },
+};
+const TRACER_LENGTH = { player: 55, pirate: 45 };
+const MAX_BOLTS = 96;
 
-/** A pool of laser beams drawn as bright lines. */
-class BeamLines {
-  readonly lines: LineSegments2;
+/** A line material that adds light (for glows), sized in CSS pixels. */
+function glowMaterial(widthPx: number, opacity: number): LineMaterial {
+  const { width, height, ratio } = currentResolution();
+  const mat = new LineMaterial({
+    color: 0xffffff,
+    linewidth: widthPx * ratio,
+    worldUnits: false,
+    vertexColors: true,
+    transparent: true,
+    opacity,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  });
+  mat.resolution.set(width * ratio, height * ratio);
+  mat.userData.widthPx = widthPx;
+  return mat;
+}
+
+/**
+ * Laser bolts in flight, drawn as short tracers: a thin bright core plus a
+ * wide, faint halo around it, so each bolt glows on its own.
+ */
+class Tracers {
+  readonly group = new Group();
+  readonly materials: LineMaterial[] = [];
   private readonly geometry = new LineSegmentsGeometry();
-  private readonly buffer = new Float32Array(MAX_BEAMS * 6);
+  private readonly positions = new Float32Array(MAX_BOLTS * 6);
+  private readonly colors = new Float32Array(MAX_BOLTS * 6);
+  private readonly head = new Vector3();
+  private readonly dir = new Vector3();
 
-  constructor(color: number) {
-    this.geometry.setPositions(this.buffer);
+  constructor() {
+    this.geometry.setPositions(this.positions);
+    this.geometry.setColors(this.colors);
     this.geometry.instanceCount = 0;
-    this.lines = new LineSegments2(this.geometry, lineMaterial(color, 1.1));
-    this.lines.frustumCulled = false;
+    for (const [width, opacity] of [[9, 0.22], [4, 0.45], [1.5, 1]]) {
+      const mat = glowMaterial(width, opacity);
+      const lines = new LineSegments2(this.geometry, mat);
+      lines.frustumCulled = false;
+      lines.renderOrder = 2;
+      this.materials.push(mat);
+      this.group.add(lines);
+    }
   }
 
-  set(beams: Beam[], owner: Beam['owner']): void {
+  set(bolts: Bolt[], alpha: number): void {
     let n = 0;
-    for (const b of beams) {
-      if (b.owner !== owner || n >= MAX_BEAMS) continue;
-      this.buffer.set([b.from.x, b.from.y, b.from.z, b.to.x, b.to.y, b.to.z], n * 6);
+    for (const b of bolts) {
+      if (n >= MAX_BOLTS) break;
+      this.head.lerpVectors(b.prevPos, b.pos, alpha);
+      this.dir.copy(b.vel).normalize();
+      const len = Math.min(TRACER_LENGTH[b.owner], this.head.distanceTo(b.origin));
+      const t = TRACER[b.owner];
+      const o = n * 6;
+      this.positions[o] = this.head.x - this.dir.x * len;
+      this.positions[o + 1] = this.head.y - this.dir.y * len;
+      this.positions[o + 2] = this.head.z - this.dir.z * len;
+      this.positions[o + 3] = this.head.x;
+      this.positions[o + 4] = this.head.y;
+      this.positions[o + 5] = this.head.z;
+      this.colors.set([t.tail.r, t.tail.g, t.tail.b, t.head.r, t.head.g, t.head.b], o);
       n++;
     }
     (this.geometry.getAttribute('instanceStart') as InterleavedBufferAttribute).data.needsUpdate = true;
+    (this.geometry.getAttribute('instanceColorStart') as InterleavedBufferAttribute).data.needsUpdate = true;
     this.geometry.instanceCount = n;
   }
 }
@@ -74,7 +122,7 @@ class Sparks {
     this.points = new Points(
       this.geometry,
       new PointsMaterial({
-        size: 2.5,
+        size: 3.5,
         sizeAttenuation: false,
         vertexColors: true,
         transparent: true,
@@ -147,6 +195,7 @@ interface Flash {
 interface Piece {
   obj: LineSegments2;
   material: LineMaterial;
+  halo: LineMaterial;
   baseOpacity: number;
   vel: Vector3;
   spinAxis: Vector3;
@@ -183,30 +232,37 @@ function collectSegments(model: Group): number[] {
 /** Short-lived visual effects: beams, sparks, flashes and drifting debris. */
 export class Effects {
   readonly group = new Group();
-  private readonly playerBeams = new BeamLines(EFFECT_COLORS.playerBeam);
-  private readonly pirateBeams = new BeamLines(EFFECT_COLORS.pirateBeam);
+  private readonly tracers = new Tracers();
   private readonly sparks = new Sparks();
   private readonly flashTexture = glowTexture();
   private readonly flashes: Flash[] = [];
   private readonly debris: Debris[] = [];
 
   constructor(scene: Scene) {
-    this.group.add(this.playerBeams.lines, this.pirateBeams.lines, this.sparks.points);
+    this.group.add(this.tracers.group, this.sparks.points);
     scene.add(this.group);
   }
 
-  setBeams(beams: Beam[]): void {
-    this.playerBeams.set(beams, 'player');
-    this.pirateBeams.set(beams, 'pirate');
+  setBolts(bolts: Bolt[], alpha: number): void {
+    this.tracers.set(bolts, alpha);
+  }
+
+  /** Keep glow widths right when the window changes size. */
+  resize(width: number, height: number, ratio: number): void {
+    const mats = [...this.tracers.materials, ...this.debris.flatMap((d) => d.pieces.map((p) => p.halo))];
+    for (const m of mats) {
+      m.resolution.set(width * ratio, height * ratio);
+      m.linewidth = (m.userData.widthPx as number) * ratio;
+    }
   }
 
   spark(at: Vector3, color: number, count = 10, speed = 60, carry?: Vector3): void {
     this.sparks.emit(at, color, count, speed, carry);
   }
 
-  flash(at: Vector3, size: number, duration = 0.5): void {
+  flash(at: Vector3, size: number, duration = 0.5, color = 0xffffff): void {
     const sprite = new Sprite(
-      new SpriteMaterial({ map: this.flashTexture, blending: AdditiveBlending, transparent: true, depthWrite: false }),
+      new SpriteMaterial({ map: this.flashTexture, color, blending: AdditiveBlending, transparent: true, depthWrite: false }),
     );
     sprite.position.copy(at);
     sprite.scale.setScalar(size * 0.3);
@@ -253,6 +309,13 @@ export class Effects {
       geometry.setPositions(local);
       const material = transientLineMaterial(color, LINE_WIDTH * 1.6);
       const obj = new LineSegments2(geometry, material);
+      // A soft glow around each piece, in the ship's colour.
+      const halo = glowMaterial(5, 0.5);
+      halo.vertexColors = false;
+      halo.color.set(color);
+      const haloLines = new LineSegments2(geometry, halo);
+      haloLines.renderOrder = 2;
+      obj.add(haloLines);
       const worldCentre = centre.clone().applyQuaternion(orient);
       obj.position.copy(pos).add(worldCentre);
       obj.quaternion.copy(orient);
@@ -267,6 +330,7 @@ export class Effects {
       pieces.push({
         obj,
         material,
+        halo,
         baseOpacity: material.opacity,
         vel: pieceVel,
         spinAxis: new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
@@ -274,8 +338,10 @@ export class Effects {
       });
     }
     this.debris.push({ pieces, age: 0, life: 5 });
-    this.flash(pos, 260, 0.7);
-    this.spark(pos, EFFECT_COLORS.sparkHull, 70, 120, vel.clone().multiplyScalar(0.5));
+    // A white-hot core inside a big, slower orange bloom.
+    this.flash(pos, 140, 0.35, 0xffffff);
+    this.flash(pos, 560, 1.1, 0xffa060);
+    this.spark(pos, EFFECT_COLORS.sparkHull, 140, 140, vel.clone().multiplyScalar(0.5));
   }
 
   update(dt: number): void {
@@ -303,13 +369,16 @@ export class Effects {
       for (const p of d.pieces) {
         p.obj.position.addScaledVector(p.vel, dt);
         p.obj.quaternion.premultiply(spin.setFromAxisAngle(p.spinAxis, p.spinRate * dt));
-        p.material.opacity = p.baseOpacity * fade;
+        p.material.opacity = Math.min(1, p.baseOpacity * 1.6) * fade;
+        // The glow fades faster than the pieces themselves, like cooling metal.
+        p.halo.opacity = 0.5 * Math.max(0, 1 - d.age / 2.5);
       }
       if (d.age >= d.life) {
         for (const p of d.pieces) {
           this.group.remove(p.obj);
           p.obj.geometry.dispose();
           p.material.dispose();
+          p.halo.dispose();
         }
         this.debris.splice(i, 1);
       }

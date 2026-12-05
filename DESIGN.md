@@ -66,7 +66,9 @@ one control scheme.
 - **Glow**: almost imperceptible by default, adjustable in Settings.
 - **Colour**: ships, stations, lasers and the interface each have their own
   colours.
-- **Filled planets**: shaded spheres, with atmospheres where it suits them.
+- **Flat, cartoon-style planets**: solid colour areas with crisp edges, no
+  shading, shadows or highlights, plus a fine outline and a thin flat band of
+  atmosphere, to match the flat ships and station.
 
 ## 6. Audio
 
@@ -173,6 +175,15 @@ Version 1 is complete at the end of step 6.
     bars; a red (hull) or blue (shield) flash at the screen edges when hit;
     a **radar** disc at the bottom left (forward is up; ▲ above you, ▼ below,
     ● level).
+- **Step 2 tuning (2026-12-05, from the owner's first fight test):**
+  - Lasers are now short glowing tracer bolts that take time to reach their
+    target (about 1.5 km per second), so you have to aim ahead of moving
+    ships. No more automatic nudge onto targets.
+  - Pirates are faster, turn harder, fire more often and aim where you are
+    going. (Different kinds and levels of enemies are planned for later.)
+  - Explosions glow: a white-hot flash inside a larger orange one, more
+    sparks, and glowing debris that cools as it drifts.
+  - The planet is drawn flat, like a cartoon, with a fine outline.
 
 ## 9. Multiplayer: deferred
 
@@ -199,6 +210,10 @@ rewrite.
 - 2026-12-05: Point-to-fly steering by default, flight-stick as an option;
   one galaxy of about 100–200 systems; music for launch, docking, arrival,
   combat and cruising.
+- 2026-12-05: After the first fight test: lasers are travelling glowing
+  tracer bolts (you must lead your shots); tougher pirates that aim ahead;
+  stronger glow on explosions; flat cartoon planet. Enemy difficulty levels
+  to come later.
 - 2026-12-05: Step 2 defaults: fire towards the pointer; shields then hull;
   pirates only outside a safe zone around the station; forgiving rescue on
   losing the ship; our own radar design.

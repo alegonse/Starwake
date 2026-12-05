@@ -70,7 +70,7 @@ export class View {
     this.scene.add(this.stars.group);
     this.sun = new Sun(world.sunDir);
     this.scene.add(this.sun.sprite);
-    this.planet = new Planet(world.planetCenter, world.planetRadius, world.sunDir);
+    this.planet = new Planet(world.planetCenter, world.planetRadius);
     this.scene.add(this.planet.group);
     this.station = makeStation();
     this.station.position.copy(world.stationPos);
@@ -119,6 +119,7 @@ export class View {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     setLineResolution(w, h, ratio);
+    this.effects?.resize(w, h, ratio);
     this.stars.setPixelRatio(ratio);
   }
 
@@ -127,7 +128,10 @@ export class View {
     for (const e of events) {
       switch (e.type) {
         case 'hit':
-          if (e.target === 'pirate') this.effects.spark(e.pos, EFFECT_COLORS.sparkHull, 8, 50);
+          if (e.target === 'pirate') {
+            this.effects.spark(e.pos, EFFECT_COLORS.sparkHull, 12, 60);
+            this.effects.flash(e.pos, 45, 0.18, 0xffd0a0);
+          }
           break;
         case 'playerHit':
           this.shake = Math.min(1.5, this.shake + (e.shieldOnly ? 0.5 : 1));
@@ -170,7 +174,7 @@ export class View {
 
     this.stars.follow(cam);
     this.sun.follow(cam);
-    this.planet.update(world.time);
+    this.planet.update(world.time, cam);
 
     const angle = world.prevStationAngle + (world.stationAngle - world.prevStationAngle) * alpha;
     this.station.quaternion.copy(tmpQ.setFromAxisAngle(tmpV.set(0, 0, 1), angle));
@@ -198,7 +202,7 @@ export class View {
       }
     }
 
-    this.effects.setBeams(world.beams);
+    this.effects.setBolts(world.bolts, alpha);
     this.effects.update(dt);
 
     this.dust.update(cam, world.playerAlive ? world.player.vel : tmpV.set(0, 0, 0));

@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { COMBAT } from '../config';
 import { turnTowards } from './flight';
-import { makeBody, type Beam, type Controls, type GameEvent, type Pirate, type PlayerShip } from './types';
+import { makeBody, type Bolt, type Controls, type GameEvent, type Pirate, type PlayerShip } from './types';
 
 const P = COMBAT.pirate;
 const L = COMBAT.laser;
@@ -69,8 +69,7 @@ export function damagePlayer(player: PlayerShip, amount: number, time: number, e
 export function stepPlayerLasers(
   player: PlayerShip,
   c: Controls,
-  pirates: Pirate[],
-  beams: Beam[],
+  bolts: Bolt[],
   events: GameEvent[],
   dt: number,
 ): void {
@@ -94,44 +93,60 @@ export function stepPlayerLasers(
   if (angle > L.aimCone) aim.copy(straight.lerp(aim, L.aimCone / angle)).normalize();
   const dir = aim.applyQuaternion(player.orient).normalize();
 
-  // A little help: shots that would just miss a pirate are nudged onto it.
-  let best = L.assist;
-  let assistTarget: Pirate | null = null;
-  for (const p of pirates) {
-    const to = new Vector3().subVectors(p.pos, player.pos);
-    if (to.length() > L.range) continue;
-    const a = to.normalize().angleTo(dir);
-    if (a < best) {
-      best = a;
-      assistTarget = p;
-    }
-  }
-  if (assistTarget) dir.subVectors(assistTarget.pos, player.pos).normalize();
-
-  // Guns sit below and to either side of the cockpit.
+  // Guns sit below and to either side of the cockpit; both aim at one point ahead.
   const side = player.nextGun === 0 ? -1 : 1;
   player.nextGun = 1 - player.nextGun;
   const from = new Vector3(side * 4, -3, -7).applyQuaternion(player.orient).add(player.pos);
+  const target = player.pos.clone().addScaledVector(dir, L.convergence);
+  const boltDir = target.sub(from).normalize();
+  const vel = boltDir.multiplyScalar(L.boltSpeed).add(player.vel);
+  bolts.push({ pos: from.clone(), prevPos: from.clone(), origin: from.clone(), vel, owner: 'player', life: L.range / L.boltSpeed });
+}
 
-  let hitT = L.range;
-  let hit: Pirate | null = null;
-  for (const p of pirates) {
-    const t = raySphere(from, dir, p.pos, P.hitRadius, L.range);
-    if (t >= 0 && t < hitT) {
-      hitT = t;
-      hit = p;
+/**
+ * Move bolts and check what they hit along the way this step.
+ * Player bolts hit pirates; pirate bolts hit the player.
+ */
+export function stepBolts(
+  bolts: Bolt[],
+  player: PlayerShip,
+  playerAlive: boolean,
+  pirates: Pirate[],
+  events: GameEvent[],
+  time: number,
+  dt: number,
+): void {
+  const dir = new Vector3();
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i];
+    b.prevPos.copy(b.pos);
+    const stepLen = b.vel.length() * dt;
+    dir.copy(b.vel).normalize();
+    let hit = false;
+    if (b.owner === 'player') {
+      for (const p of pirates) {
+        if (p.hull <= 0) continue;
+        const t = raySphere(b.pos, dir, p.pos, P.hitRadius, stepLen);
+        if (t >= 0) {
+          const at = b.pos.clone().addScaledVector(dir, t);
+          events.push({ type: 'hit', pos: at, target: 'pirate' });
+          if (damagePirate(p, L.damage)) p.hull = 0;
+          else if (p.state !== 'flee' && p.state !== 'breakaway' && Math.random() < 0.08) startBreakaway(p);
+          hit = true;
+          break;
+        }
+      }
+    } else if (playerAlive) {
+      const t = raySphere(b.pos, dir, player.pos, COMBAT.player.hitRadius, stepLen);
+      if (t >= 0) {
+        events.push({ type: 'hit', pos: b.pos.clone().addScaledVector(dir, t), target: 'player' });
+        damagePlayer(player, P.damage, time, events);
+        hit = true;
+      }
     }
-  }
-  const to = from.clone().addScaledVector(dir, hitT);
-  beams.push({ from, to, owner: 'player', ttl: L.beamTime });
-  if (hit) {
-    events.push({ type: 'hit', pos: to.clone(), target: 'pirate' });
-    if (damagePirate(hit, L.damage)) {
-      hit.hull = 0;
-    } else if (hit.state !== 'flee' && hit.state !== 'breakaway' && Math.random() < 0.08) {
-      // Getting shot sometimes makes them jink away.
-      startBreakaway(hit);
-    }
+    b.pos.addScaledVector(b.vel, dt);
+    b.life -= dt;
+    if (hit || b.life <= 0) bolts.splice(i, 1);
   }
 }
 
@@ -147,9 +162,7 @@ export function stepPirate(
   player: PlayerShip,
   playerAlive: boolean,
   playerSafe: boolean,
-  beams: Beam[],
-  events: GameEvent[],
-  time: number,
+  bolts: Bolt[],
   dt: number,
 ): void {
   p.stateTime += dt;
@@ -200,18 +213,16 @@ export function stepPirate(
 
   // Fire when the player is roughly in front and in range.
   if (p.state === 'attack' && playerAlive && !playerSafe && p.fireCooldown <= 0 && dist < P.range) {
-    if (forward.angleTo(toPlayerDir) < 0.12) {
+    if (forward.angleTo(toPlayerDir) < 0.14) {
       p.fireCooldown = P.fireInterval * (0.8 + Math.random() * 0.5);
-      const spread = randomDirection(new Vector3()).multiplyScalar(P.spread);
-      const dir = toPlayerDir.clone().add(spread).normalize();
+      // Aim where the player will be when the bolt arrives.
       const from = p.pos.clone().addScaledVector(forward, 20);
-      const t = raySphere(from, dir, player.pos, COMBAT.player.hitRadius, P.range);
-      const to = from.clone().addScaledVector(dir, t >= 0 ? t : P.range);
-      beams.push({ from, to, owner: 'pirate', ttl: L.beamTime * 1.4 });
-      if (t >= 0) {
-        events.push({ type: 'hit', pos: to.clone(), target: 'player' });
-        damagePlayer(player, P.damage, time, events);
-      }
+      const flight = dist / P.boltSpeed;
+      const aimAt = player.pos.clone().addScaledVector(player.vel, flight);
+      const spread = randomDirection(new Vector3()).multiplyScalar(P.spread);
+      const dir = aimAt.sub(from).normalize().add(spread).normalize();
+      const vel = dir.multiplyScalar(P.boltSpeed).add(p.vel);
+      bolts.push({ pos: from.clone(), prevPos: from.clone(), origin: from.clone(), vel, owner: 'pirate', life: P.range / P.boltSpeed + 0.3 });
     }
   }
 }
