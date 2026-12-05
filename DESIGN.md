@@ -131,6 +131,15 @@ Each step ends with a version playable on the iPad and MacBook.
 
 Version 1 is complete at the end of step 6.
 
+### Progress
+
+- **Step 1, Fly: built (2026-12-05)**, awaiting the owner's feedback. Includes
+  point-to-fly and flight-stick steering, keyboard and touch controls, a
+  shaded planet with clouds and city lights, the spinning Ostara Ring station,
+  two computer-controlled ships (a courier and a freighter), space dust that
+  shows speed, target markers, adjustable glow, and bumping into the station
+  and planet.
+
 ## 9. Multiplayer: deferred
 
 Not part of version 1. To keep it possible later, the game **simulation** (ship
