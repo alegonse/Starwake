@@ -34,3 +34,10 @@ other games may be added to this repository or consulted.
 - Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 - Check visual changes with headless Chromium screenshots (SwiftShader WebGL),
   at a MacBook size and an iPad mini landscape size (1133x744, touch).
+- Combat lives in `src/sim/combat.ts` (pirate behaviour, bolts, damage) with
+  tuning numbers in `COMBAT` in `src/config.ts`; effects (tracers, sparks,
+  explosions) in `src/render/effects.ts`; radar and gauges in `src/ui/hud.ts`.
+- `window.starwake.world` is exposed for automated checks (for example, move
+  the player or set `spawnTimer` to 0.1 to make pirates appear at once).
+  Headless Chromium runs the game at roughly half speed.
+- See "Where we left off" in `DESIGN.md` at the start of a session.

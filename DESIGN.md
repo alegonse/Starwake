@@ -185,6 +185,22 @@ Version 1 is complete at the end of step 6.
     sparks, and glowing debris that cools as it drifts.
   - The planet is drawn flat, like a cartoon, with a fine outline.
 
+### Where we left off (2026-12-05)
+
+- Step 2 (Fight) is built and tuned once; the owner is testing the second
+  version (tracer bolts, tougher pirates, glowing explosions, flat planet).
+- **Next session: start by asking for the owner's feedback on that version.**
+  Things we asked them to judge:
+  - pirate difficulty, now that shots take time to arrive;
+  - whether to add a lead marker (where to aim ahead of a pirate);
+  - length, glow and speed of the laser bolts;
+  - explosions, radar readability, and the flat planet.
+- Ideas noted for later, not yet requested:
+  - different kinds and levels of enemies (the owner asked for this);
+  - design sessions for the station and ships in the NURBS-model style
+    (the owner will lead these);
+  - step 3, Dock, only when the owner asks.
+
 ## 9. Multiplayer: deferred
 
 Not part of version 1. To keep it possible later, the game **simulation** (ship
