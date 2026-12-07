@@ -54,12 +54,12 @@ const planetVertex = /* glsl */ `
 /** Colour the planet fades towards when seen through the haze of space. */
 const PLANET_HAZE_COLOR = [0.07, 0.1, 0.17];
 /** How far (m) the planet's haze takes to build up, and how strong it can get. */
-const PLANET_HAZE_SCALE = 40000;
-const PLANET_HAZE_MAX = 0.6;
+const PLANET_HAZE_SCALE = 25000;
+const PLANET_HAZE_MAX = 0.75;
 
 /** How much haze lies between the camera and something `distance` away (0..1). */
 export function planetHaze(distance: number, haze: number): number {
-  return Math.min(0.92, PLANET_HAZE_MAX * haze * (1 - Math.exp(-distance / PLANET_HAZE_SCALE)));
+  return Math.min(0.95, PLANET_HAZE_MAX * haze * (1 - Math.exp(-distance / PLANET_HAZE_SCALE)));
 }
 
 /**
@@ -107,7 +107,7 @@ const planetFragment = /* glsl */ `
 
     // Seen from far away, the colours soften into the haze of space.
     float d = distance(cameraPosition, vWorldPos);
-    float fade = min(0.92, ${PLANET_HAZE_MAX.toFixed(3)} * haze * (1.0 - exp(-d / ${PLANET_HAZE_SCALE.toFixed(1)})));
+    float fade = min(0.95, ${PLANET_HAZE_MAX.toFixed(3)} * haze * (1.0 - exp(-d / ${PLANET_HAZE_SCALE.toFixed(1)})));
     col = mix(col, hazeColor, fade);
 
     gl_FragColor = vec4(col, 1.0);

@@ -26,13 +26,14 @@ import { setLineResolution, updateSilhouettes } from './wire';
 
 /**
  * The haze of space, which makes distant things fade. Its colour is the
- * background's (black), so that far-off ships melt into space. With the
- * default strength a ship looks nearly full strength at 1 km and is a faint
- * ghost at 4-5 km. (A non-black background colour gets brightened a second
+ * background's (black). Wireframe objects turn see-through with distance
+ * (see fadeWithHaze). With the default strength a ship has lost about a
+ * fifth of its strength at 1 km, two thirds at 2 km, and is a faint ghost
+ * at 3 km. (A non-black background colour gets brightened a second
  * time by the glow pipeline, so keep it black.)
  */
 const HAZE_COLOR = 0x000000;
-const HAZE_DENSITY = 3.2e-4;
+const HAZE_DENSITY = 5e-4;
 
 const tmpQ = new Quaternion();
 const tmpV = new Vector3();
@@ -113,7 +114,7 @@ export class View {
 
   /** Haze strength: 0 = none, 1 = normal, 2 = thick. */
   setHaze(amount: number): void {
-    (this.scene.fog as FogExp2).density = HAZE_DENSITY * Math.sqrt(Math.max(0, amount));
+    (this.scene.fog as FogExp2).density = HAZE_DENSITY * Math.max(0, amount);
     this.planet.setHaze(amount);
   }
 

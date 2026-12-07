@@ -4,6 +4,7 @@ import {
   EdgesGeometry,
   Group,
   InterleavedBufferAttribute,
+  Material,
   Mesh,
   MeshBasicMaterial,
   Object3D,
@@ -17,6 +18,33 @@ import type { SmoothSurface } from './surfaces';
 
 /** Default line width in CSS pixels: fine, like a vector illustration. */
 export const LINE_WIDTH = 0.28;
+
+/**
+ * Haze for wireframe objects: instead of tinting towards a colour, distant
+ * lines and bodies become see-through, so they melt into whatever is behind
+ * them (space or the planet). Uses the scene's fog settings.
+ */
+const HAZE_FRAGMENT = /* glsl */ `
+  #ifdef USE_FOG
+    #ifdef FOG_EXP2
+      float hazeAmount = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+    #else
+      float hazeAmount = smoothstep(fogNear, fogFar, vFogDepth);
+    #endif
+    gl_FragColor.a *= 1.0 - hazeAmount;
+  #endif
+`;
+
+/** Make a material fade out (rather than darken) with distance. */
+export function fadeWithHaze<T extends Material>(mat: T): T {
+  (mat as unknown as { fog: boolean }).fog = true;
+  mat.transparent = true;
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', HAZE_FRAGMENT);
+  };
+  mat.customProgramCacheKey = () => 'haze-fade';
+  return mat;
+}
 
 /** All line materials, so their resolution can follow the window size. */
 const lineMaterials = new Set<{ mat: LineMaterial; width: number }>();
@@ -41,21 +69,19 @@ export function setLineResolution(width: number, height: number, ratio: number):
  */
 function applyWidth(mat: LineMaterial, width: number): void {
   const device = width * pixelRatio;
+  // Always transparent: lines also fade out with distance (haze).
+  mat.transparent = true;
   if (device < 1) {
     mat.linewidth = 1;
-    mat.transparent = true;
     mat.opacity = Math.max(0.35, device);
   } else {
     mat.linewidth = device;
-    mat.transparent = false;
     mat.opacity = 1;
   }
 }
 
 export function lineMaterial(color: number | Color, width = LINE_WIDTH): LineMaterial {
-  const mat = new LineMaterial({ color, linewidth: 1, worldUnits: false });
-  // Lines fade into the haze of space with distance (see View.setHaze).
-  mat.fog = true;
+  const mat = fadeWithHaze(new LineMaterial({ color, linewidth: 1, worldUnits: false }));
   applyWidth(mat, width);
   mat.resolution.set(viewWidth * pixelRatio, viewHeight * pixelRatio);
   lineMaterials.add({ mat, width });
@@ -67,8 +93,7 @@ export function lineMaterial(color: number | Color, width = LINE_WIDTH): LineMat
  * window resizes, so it can be thrown away; it uses the current resolution.
  */
 export function transientLineMaterial(color: number | Color, width = LINE_WIDTH): LineMaterial {
-  const mat = new LineMaterial({ color, linewidth: 1, worldUnits: false });
-  mat.fog = true;
+  const mat = fadeWithHaze(new LineMaterial({ color, linewidth: 1, worldUnits: false }));
   applyWidth(mat, width);
   mat.transparent = true;
   mat.resolution.set(viewWidth * pixelRatio, viewHeight * pixelRatio);
@@ -81,12 +106,14 @@ export function currentResolution(): { width: number; height: number; ratio: num
 }
 
 /** Dark fill shared by all wireframe objects: it hides lines behind them. */
-const fillMaterial = new MeshBasicMaterial({
-  color: 0x03050b,
-  polygonOffset: true,
-  polygonOffsetFactor: 1,
-  polygonOffsetUnits: 1,
-});
+const fillMaterial = fadeWithHaze(
+  new MeshBasicMaterial({
+    color: 0x03050b,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+  }),
+);
 
 /**
  * Outline of a smooth, curved object as seen from the camera.
