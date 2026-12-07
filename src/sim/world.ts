@@ -24,6 +24,7 @@ export const STATION_GEOMETRY = {
 export class World {
   readonly planetCenter = new Vector3(...SYSTEM.planet.center);
   readonly planetRadius = SYSTEM.planet.radius;
+  readonly moons = SYSTEM.moons.map((m) => ({ name: m.name, center: new Vector3(...m.center), radius: m.radius }));
   readonly sunDir = new Vector3(...SYSTEM.sunDirection).normalize();
   readonly stationPos = new Vector3(0, 0, 0);
 
@@ -58,8 +59,9 @@ export class World {
       this.makeNpc('lark-1', 'lark', 'Courier', 150, 0.6, [
         v(1600, 300, 0), v(0, 500, -1700), v(-1700, 200, 0), v(0, -200, 1800),
       ]),
+      // Dips down towards Ostara and back, skimming low over the clouds.
       this.makeNpc('hauler-1', 'hauler', 'Freighter', 80, 0.25, [
-        v(-600, -150, 1500), v(-6000, -2600, -9000), v(-9000, -3500, -16000), v(-2000, -900, -2500),
+        v(-600, -150, 1500), v(-3000, -1300, -5500), v(-500, 2500, -8500), v(4000, 2000, -6000), v(2000, 500, 1500),
       ]),
     ];
   }
@@ -183,6 +185,7 @@ export class World {
         const count = 1 + Math.floor(Math.random() * COMBAT.spawn.maxGroup);
         for (let i = 0; i < count; i++) {
           const pos = spawnPosition(player, i);
+          this.keepOutside(pos, 800);
           this.pirates.push(makePirate(pos, player.pos.clone().sub(pos)));
         }
         this.events.push({ type: 'pirates', count });
@@ -218,17 +221,27 @@ export class World {
     }
   }
 
-  /** Keep the player out of the planet. */
+  /** Keep the player out of the planet and its moons. */
   private collidePlanet(): void {
     const p = this.player;
-    const offset = p.pos.clone().sub(this.planetCenter);
-    const minDist = this.planetRadius + 150;
-    const dist = offset.length();
-    if (dist < minDist) {
-      offset.normalize();
-      p.pos.copy(this.planetCenter).addScaledVector(offset, minDist);
-      this.removeInwardVelocity(offset);
-      this.collision = 'planet';
+    for (const body of [{ center: this.planetCenter, radius: this.planetRadius }, ...this.moons]) {
+      const offset = p.pos.clone().sub(body.center);
+      const minDist = body.radius + 150;
+      const dist = offset.length();
+      if (dist < minDist) {
+        offset.normalize();
+        p.pos.copy(body.center).addScaledVector(offset, minDist);
+        this.removeInwardVelocity(offset);
+        this.collision = 'planet';
+      }
+    }
+  }
+
+  /** Move a point out of the planet or a moon if it ended up inside one. */
+  private keepOutside(pos: Vector3, margin: number): void {
+    for (const body of [{ center: this.planetCenter, radius: this.planetRadius }, ...this.moons]) {
+      const offset = pos.clone().sub(body.center);
+      if (offset.length() < body.radius + margin) pos.copy(body.center).addScaledVector(offset.normalize(), body.radius + margin);
     }
   }
 

@@ -81,13 +81,44 @@ const planetFragment = /* glsl */ `
     return smoothstep(threshold - w, threshold + w, value);
   }
 
+  vec3 hash33(vec3 p) {
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.xxy + p.yxx) * p.zyx);
+  }
+  // Distance to the nearest of a scattering of random points: crater shapes.
+  float cells(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    float d = 9.0;
+    for (int x = -1; x <= 1; x++)
+    for (int y = -1; y <= 1; y++)
+    for (int z = -1; z <= 1; z++) {
+      vec3 o = vec3(float(x), float(y), float(z));
+      vec3 r = o + hash33(i + o) - f;
+      d = min(d, dot(r, r));
+    }
+    return sqrt(d);
+  }
+  // Flat craters: a darker floor inside a lighter rim.
+  vec3 craters(vec3 col, vec3 dir, float scale, vec3 floorCol, vec3 rimCol) {
+    float c = cells(dir * scale);
+    col = mix(col, rimCol, 1.0 - edge(c, 0.27));
+    col = mix(col, floorCol, 1.0 - edge(c, 0.21));
+    return col;
+  }
+
   void main() {
     vec3 dir = normalize(vDir);
+    vec3 col;
+
+#if STYLE == 0
+    // Ostara-like world: oceans, land, ice caps and clouds.
     float h = layered(dir * 2.4);
     float sea = 0.5;
 
     // Two flat ocean tones: deep and shallow.
-    vec3 col = mix(vec3(0.04, 0.16, 0.36), vec3(0.08, 0.30, 0.48), edge(h, sea - 0.06));
+    col = mix(vec3(0.04, 0.16, 0.36), vec3(0.08, 0.30, 0.48), edge(h, sea - 0.06));
     // Land in three flat bands: lowland, upland, mountains.
     vec3 land = vec3(0.20, 0.44, 0.22);
     land = mix(land, vec3(0.44, 0.44, 0.24), edge(h, sea + 0.08));
@@ -104,6 +135,23 @@ const planetFragment = /* glsl */ `
     cdir.xz = mat2(cos(ca), -sin(ca), sin(ca), cos(ca)) * cdir.xz;
     float clouds = edge(layered(cdir * 3.3 + vec3(5.0)), 0.6);
     col = mix(col, vec3(0.55, 0.58, 0.62), clouds * 0.9);
+#elif STYLE == 1
+    // Rocky moon: grey highlands, dark plains, craters big and small.
+    float h = layered(dir * 1.8 + vec3(11.0));
+    col = mix(vec3(0.21, 0.20, 0.20), vec3(0.36, 0.35, 0.33), edge(h, 0.47));
+    col = mix(col, vec3(0.44, 0.43, 0.40), edge(h, 0.6));
+    col = craters(col, dir, 3.0, vec3(0.17, 0.17, 0.17), vec3(0.48, 0.47, 0.44));
+    col = craters(col, dir + vec3(3.0), 8.0, vec3(0.24, 0.23, 0.22), vec3(0.46, 0.45, 0.42));
+#else
+    // Icy moon: pale blue-white ice with long dark cracks and a few craters.
+    float h = layered(dir * 2.2 + vec3(4.0));
+    col = mix(vec3(0.40, 0.47, 0.54), vec3(0.50, 0.56, 0.60), edge(h, 0.5));
+    float crack = abs(layered(dir * 3.5 + vec3(7.0)) - 0.5);
+    col = mix(col, vec3(0.24, 0.33, 0.44), 1.0 - edge(crack, 0.018));
+    float crack2 = abs(layered(dir * 6.0 + vec3(2.0)) - 0.5);
+    col = mix(col, vec3(0.30, 0.38, 0.48), 1.0 - edge(crack2, 0.012));
+    col = craters(col, dir, 5.0, vec3(0.34, 0.40, 0.47), vec3(0.54, 0.58, 0.62));
+#endif
 
     // Seen from far away, the colours soften into the haze of space.
     float d = distance(cameraPosition, vWorldPos);
@@ -116,8 +164,14 @@ const planetFragment = /* glsl */ `
 `;
 
 const OUTLINE_SAMPLES = 360;
-const OUTLINE_COLOR = 0x9fd8ff;
 const ATMOSPHERE_COLOR = 0x6fb6ff;
+
+export type PlanetStyle = 'earth' | 'rock' | 'ice';
+const STYLES: Record<PlanetStyle, { id: number; outline: number; atmosphere: boolean }> = {
+  earth: { id: 0, outline: 0x9fd8ff, atmosphere: true },
+  rock: { id: 1, outline: 0xc9c4ba, atmosphere: false },
+  ice: { id: 2, outline: 0xc4e8ff, atmosphere: false },
+};
 
 export class Planet {
   readonly group = new Group();
@@ -129,10 +183,14 @@ export class Planet {
   private readonly center: Vector3;
   private readonly radius: number;
   private haze = 1;
+  private readonly outlineColor: number;
 
-  constructor(center: Vector3, radius: number) {
+  /** A planet or moon, drawn flat, with an exact outline. */
+  constructor(center: Vector3, radius: number, style: PlanetStyle = 'earth') {
     this.center = center.clone();
     this.radius = radius;
+    const look = STYLES[style];
+    this.outlineColor = look.outline;
     this.surface = new ShaderMaterial({
       uniforms: {
         time: { value: 0 },
@@ -141,9 +199,10 @@ export class Planet {
       },
       vertexShader: planetVertex,
       fragmentShader: planetFragment,
+      defines: { STYLE: look.id },
     });
     const body = new Group();
-    body.add(new Mesh(new SphereGeometry(radius, 128, 96), this.surface));
+    body.add(new Mesh(new SphereGeometry(radius, radius > 10000 ? 256 : 128, radius > 10000 ? 192 : 96), this.surface));
     body.position.copy(center);
     // A gentle axial tilt.
     body.rotation.set(0.25, 0, 0.18);
@@ -158,7 +217,7 @@ export class Planet {
     }
     const geo = new LineSegmentsGeometry();
     geo.setPositions(pts);
-    const outlineMat = lineMaterial(OUTLINE_COLOR);
+    const outlineMat = lineMaterial(look.outline);
     outlineMat.fog = false; // The planet has its own, gentler haze.
     this.outline = new LineSegments2(geo, outlineMat);
     this.outline.frustumCulled = false;
@@ -169,6 +228,7 @@ export class Planet {
       new MeshBasicMaterial({ color: ATMOSPHERE_COLOR, transparent: true, opacity: 0.22, depthWrite: false, fog: false }),
     );
     this.atmosphere.frustumCulled = false;
+    this.atmosphere.visible = look.atmosphere;
     this.group.add(this.atmosphere);
   }
 
@@ -183,7 +243,7 @@ export class Planet {
     // Outline and atmosphere fade like the edge of the surface does.
     const edgeDistance = Math.sqrt(Math.max(0, camera.distanceToSquared(this.center) - this.radius * this.radius));
     const keep = 1 - planetHaze(edgeDistance, this.haze);
-    (this.outline.material as LineMaterial).color.setHex(OUTLINE_COLOR).multiplyScalar(keep);
+    (this.outline.material as LineMaterial).color.setHex(this.outlineColor).multiplyScalar(keep);
     (this.atmosphere.material as MeshBasicMaterial).opacity = 0.22 * keep;
 
     // From the camera, a sphere's edge is a circle: find its centre and size.

@@ -188,6 +188,8 @@ function frame(now: number): void {
   hud.update(world, view.camera, input, settings, mode === 'playing' ? dt : 0);
 }
 
+$('build-label').textContent = __BUILD__;
+
 setMode('title');
 requestAnimationFrame(frame);
 

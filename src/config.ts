@@ -22,11 +22,17 @@ export const PLAYER = {
 /** The star system for step 1. Positions are in metres. */
 export const SYSTEM = {
   starName: 'Ostara',
+  /** A big planet: Ostara Ring orbits low over it, about 9 km up. */
   planet: {
     name: 'Ostara',
-    radius: 14000,
-    center: [-17000, -7000, -42000] as [number, number, number],
+    radius: 36000,
+    center: [-16686, -6871, -41224] as [number, number, number],
   },
+  /** Ostara's moons: a cratered rocky one and a small icy one. */
+  moons: [
+    { name: 'Bria', style: 'rock', radius: 8000, center: [43314, 23129, -61224] as [number, number, number] },
+    { name: 'Tesk', style: 'ice', radius: 4500, center: [-60000, 60000, -20000] as [number, number, number] },
+  ] as const,
   station: {
     name: 'Ostara Ring',
     /** Spin around its own axis, in radians per second. */
@@ -34,7 +40,7 @@ export const SYSTEM = {
   },
   /** Direction towards the sun (normalised in code). */
   sunDirection: [0.9, 0.35, 0.25] as [number, number, number],
-  playerStart: [120, 140, 2800] as [number, number, number],
+  playerStart: [100, 120, 1700] as [number, number, number],
 };
 
 /** Combat tuning for step 2. Damage and health in points; times in seconds. */

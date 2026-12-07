@@ -185,6 +185,13 @@ export class Hud {
         position: world.planetCenter,
         distance: world.altitude(),
       },
+      ...world.moons.map((m) => ({
+        id: `moon-${m.name}`,
+        label: m.name,
+        kind: 'planet' as const,
+        position: m.center,
+        distance: p.distanceTo(m.center) - m.radius,
+      })),
     ];
     for (const n of world.npcs) {
       const d = p.distanceTo(n.pos);

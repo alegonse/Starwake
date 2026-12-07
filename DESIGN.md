@@ -66,8 +66,8 @@ one control scheme.
 - **Glow**: almost imperceptible by default, adjustable in Settings.
 - **Depth through haze**: a haze of space makes distant ships, the station
   and debris turn see-through, melting into whatever is behind them (space
-  or the planet): crisp up close, about two thirds gone at 2 km, a faint
-  ghost at 3 km. The planet has its own gentler haze, so it looks
+  or the planet): crisp up close, about half gone at 2 km, a faint ghost at
+  3.5-4 km. The planet has its own gentler haze, so it looks
   soft from afar and richer up close. Anything that makes its own light
   (sun, stars, lasers, explosions, station lights, engine glows) shines
   through. Adjustable with the Haze slider in Settings.
@@ -236,6 +236,11 @@ rewrite.
 - 2026-12-05: Point-to-fly steering by default, flight-stick as an option;
   one galaxy of about 100–200 systems; music for launch, docking, arrival,
   combat and cruising.
+- 2026-12-07: Ostara made much bigger (36 km radius) with Ostara Ring in low
+  orbit about 9 km up, so the planet fills the sky behind the station. Two
+  moons: Bria (rocky, cratered) and Tesk (icy, cracked). The player starts
+  1.7 km from the station. A version label on the title screen shows which
+  build is running.
 - 2026-12-07: Haze made much stronger after the owner found it too subtle;
   distant objects now turn see-through instead of darkening.
 - 2026-12-07: Before more fight tuning, the owner asked for depth: distant

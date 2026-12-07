@@ -16,6 +16,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { SYSTEM } from '../config';
 import type { Body, GameEvent } from '../sim/types';
 import type { World } from '../sim/world';
 import { EFFECT_COLORS, Effects } from './effects';
@@ -28,12 +29,12 @@ import { setLineResolution, updateSilhouettes } from './wire';
  * The haze of space, which makes distant things fade. Its colour is the
  * background's (black). Wireframe objects turn see-through with distance
  * (see fadeWithHaze). With the default strength a ship has lost about a
- * fifth of its strength at 1 km, two thirds at 2 km, and is a faint ghost
- * at 3 km. (A non-black background colour gets brightened a second
+ * sixth of its strength at 1 km, half at 2 km, and is a faint ghost at
+ * 3.5-4 km. (A non-black background colour gets brightened a second
  * time by the glow pipeline, so keep it black.)
  */
 const HAZE_COLOR = 0x000000;
-const HAZE_DENSITY = 5e-4;
+const HAZE_DENSITY = 4e-4;
 
 const tmpQ = new Quaternion();
 const tmpV = new Vector3();
@@ -62,6 +63,7 @@ export class View {
   private readonly dust = new Dust();
   private readonly sun: Sun;
   private readonly planet: Planet;
+  private readonly moons: Planet[];
   private readonly station: Group;
   private readonly npcModels = new Map<string, Group>();
   private readonly pirateModels = new Map<string, Group>();
@@ -86,6 +88,8 @@ export class View {
     this.scene.add(this.sun.sprite);
     this.planet = new Planet(world.planetCenter, world.planetRadius);
     this.scene.add(this.planet.group);
+    this.moons = SYSTEM.moons.map((m, i) => new Planet(world.moons[i].center, m.radius, m.style));
+    for (const m of this.moons) this.scene.add(m.group);
     this.station = makeStation();
     this.station.position.copy(world.stationPos);
     this.scene.add(this.station);
@@ -116,6 +120,7 @@ export class View {
   setHaze(amount: number): void {
     (this.scene.fog as FogExp2).density = HAZE_DENSITY * Math.max(0, amount);
     this.planet.setHaze(amount);
+    for (const m of this.moons) m.setHaze(amount);
   }
 
   setGlow(amount: number): void {
@@ -195,6 +200,7 @@ export class View {
     this.stars.follow(cam);
     this.sun.follow(cam);
     this.planet.update(world.time, cam);
+    for (const m of this.moons) m.update(world.time, cam);
 
     const angle = world.prevStationAngle + (world.stationAngle - world.prevStationAngle) * alpha;
     this.station.quaternion.copy(tmpQ.setFromAxisAngle(tmpV.set(0, 0, 1), angle));
