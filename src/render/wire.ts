@@ -54,6 +54,8 @@ function applyWidth(mat: LineMaterial, width: number): void {
 
 export function lineMaterial(color: number | Color, width = LINE_WIDTH): LineMaterial {
   const mat = new LineMaterial({ color, linewidth: 1, worldUnits: false });
+  // Lines fade into the haze of space with distance (see View.setHaze).
+  mat.fog = true;
   applyWidth(mat, width);
   mat.resolution.set(viewWidth * pixelRatio, viewHeight * pixelRatio);
   lineMaterials.add({ mat, width });
@@ -66,6 +68,7 @@ export function lineMaterial(color: number | Color, width = LINE_WIDTH): LineMat
  */
 export function transientLineMaterial(color: number | Color, width = LINE_WIDTH): LineMaterial {
   const mat = new LineMaterial({ color, linewidth: 1, worldUnits: false });
+  mat.fog = true;
   applyWidth(mat, width);
   mat.transparent = true;
   mat.resolution.set(viewWidth * pixelRatio, viewHeight * pixelRatio);

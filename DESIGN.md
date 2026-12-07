@@ -64,6 +64,12 @@ one control scheme.
 - **Hairline lines**: one physical pixel, drawn fainter so they read as very
   fine, with fewer curve lines so shapes stay calm.
 - **Glow**: almost imperceptible by default, adjustable in Settings.
+- **Depth through haze**: a faint haze of space makes distant ships, the
+  station and debris fade into the black: nearly full strength at 1 km, a
+  faint ghost at 4-5 km. The planet has its own gentler haze, so it looks
+  soft from afar and richer up close. Anything that makes its own light
+  (sun, stars, lasers, explosions, station lights, engine glows) shines
+  through. Adjustable with the Haze slider in Settings.
 - **Colour**: ships, stations, lasers and the interface each have their own
   colours.
 - **Flat, cartoon-style planets**: solid colour areas with crisp edges, no
@@ -189,7 +195,10 @@ Version 1 is complete at the end of step 6.
 
 - Step 2 (Fight) is built and tuned once; the owner is testing the second
   version (tracer bolts, tougher pirates, glowing explosions, flat planet).
-- **Next session: start by asking for the owner's feedback on that version.**
+- 2026-12-07: added the depth haze (owner's request) before continuing the
+  fight feedback.
+- **Next session: start by asking for the owner's feedback on the haze and
+  on the fighting.**
   Things we asked them to judge:
   - pirate difficulty, now that shots take time to arrive;
   - whether to add a lead marker (where to aim ahead of a pirate);
@@ -226,6 +235,8 @@ rewrite.
 - 2026-12-05: Point-to-fly steering by default, flight-stick as an option;
   one galaxy of about 100–200 systems; music for launch, docking, arrival,
   combat and cruising.
+- 2026-12-07: Before more fight tuning, the owner asked for depth: distant
+  things fade into a haze; light sources do not.
 - 2026-12-05: After the first fight test: lasers are travelling glowing
   tracer bolts (you must lead your shots); tougher pirates that aim ahead;
   stronger glow on explosions; flat cartoon planet. Enemy difficulty levels

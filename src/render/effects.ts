@@ -45,6 +45,7 @@ function glowMaterial(widthPx: number, opacity: number): LineMaterial {
     opacity,
     blending: AdditiveBlending,
     depthWrite: false,
+    fog: false, // Glows make their own light: they shine through the haze.
   });
   mat.resolution.set(width * ratio, height * ratio);
   mat.userData.widthPx = widthPx;
@@ -128,6 +129,7 @@ class Sparks {
         transparent: true,
         blending: AdditiveBlending,
         depthWrite: false,
+        fog: false,
       }),
     );
     this.points.frustumCulled = false;
@@ -262,7 +264,7 @@ export class Effects {
 
   flash(at: Vector3, size: number, duration = 0.5, color = 0xffffff): void {
     const sprite = new Sprite(
-      new SpriteMaterial({ map: this.flashTexture, color, blending: AdditiveBlending, transparent: true, depthWrite: false }),
+      new SpriteMaterial({ map: this.flashTexture, color, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false }),
     );
     sprite.position.copy(at);
     sprite.scale.setScalar(size * 0.3);

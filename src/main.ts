@@ -114,6 +114,7 @@ function openSettings(): void {
   $<HTMLInputElement>('set-invert').checked = settings.invertPitch;
   $<HTMLInputElement>('set-sensitivity').value = String(settings.sensitivity);
   $<HTMLInputElement>('set-glow').value = String(settings.glow);
+  $<HTMLInputElement>('set-haze').value = String(settings.haze);
   $('steering-hint').textContent = steeringHints[settings.steering];
   setMode('settings');
 }
@@ -123,15 +124,19 @@ function applySettings(): void {
   settings.invertPitch = $<HTMLInputElement>('set-invert').checked;
   settings.sensitivity = Number($<HTMLInputElement>('set-sensitivity').value);
   settings.glow = Number($<HTMLInputElement>('set-glow').value);
+  settings.haze = Number($<HTMLInputElement>('set-haze').value);
+  view.setHaze(settings.haze);
   $('steering-hint').textContent = steeringHints[settings.steering];
   view.setGlow(settings.glow);
+view.setHaze(settings.haze);
   saveSettings(settings);
 }
-for (const id of ['set-steering', 'set-invert', 'set-sensitivity', 'set-glow']) {
+for (const id of ['set-steering', 'set-invert', 'set-sensitivity', 'set-glow', 'set-haze']) {
   $(id).addEventListener('input', applySettings);
   $(id).addEventListener('change', applySettings);
 }
 view.setGlow(settings.glow);
+view.setHaze(settings.haze);
 
 // A friendly note when the player reaches the docking slot.
 let dockingHintShown = false;
@@ -187,4 +192,4 @@ setMode('title');
 requestAnimationFrame(frame);
 
 // Expose a little state for automated checks and debugging.
-(window as unknown as { starwake: unknown }).starwake = { world, settings };
+(window as unknown as { starwake: unknown }).starwake = { world, settings, view };

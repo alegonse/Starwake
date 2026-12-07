@@ -5,6 +5,8 @@ export interface Settings {
   invertPitch: boolean;
   sensitivity: number;
   glow: number;
+  /** Haze of space that makes distant things fade: 0 none, 1 normal, 2 thick. */
+  haze: number;
 }
 
 const KEY = 'starwake.settings.v2';
@@ -14,6 +16,7 @@ const DEFAULTS: Settings = {
   invertPitch: false,
   sensitivity: 1,
   glow: 0.2,
+  haze: 1,
 };
 
 export function loadSettings(): Settings {

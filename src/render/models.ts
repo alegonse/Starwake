@@ -30,7 +30,7 @@ const mirrored = (list: number[][]) => pts([...list, ...list.filter(([x]) => x !
 function engineGlow(width: number, height: number, z: number, x = 0): Mesh {
   const glow = new Mesh(
     new PlaneGeometry(width, height),
-    new MeshBasicMaterial({ color: COLORS.engine, blending: AdditiveBlending, transparent: true, depthWrite: false }),
+    new MeshBasicMaterial({ color: COLORS.engine, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false }),
   );
   glow.position.set(x, 0, z);
   return glow;
@@ -154,13 +154,13 @@ export function makeStation(): Group {
   // Docking slot: a glowing letterbox on the front of the hub.
   const slot = new Mesh(
     new PlaneGeometry(80, 22),
-    new MeshBasicMaterial({ color: COLORS.stationAccent, transparent: true, opacity: 0.7, depthWrite: false }),
+    new MeshBasicMaterial({ color: COLORS.stationAccent, transparent: true, opacity: 0.7, depthWrite: false, fog: false }),
   );
   slot.position.set(0, 0, s.hubLength / 2 + 0.6);
   g.add(slot);
 
   // Guide lights around the slot.
-  const lightMat = new MeshBasicMaterial({ color: COLORS.stationAccent });
+  const lightMat = new MeshBasicMaterial({ color: COLORS.stationAccent, fog: false });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const light = new Mesh(new BoxGeometry(6, 6, 2), lightMat);
@@ -169,7 +169,7 @@ export function makeStation(): Group {
   }
 
   // Habitat windows along the ring: small warm lights.
-  const windowMat = new MeshBasicMaterial({ color: 0xfff1c2 });
+  const windowMat = new MeshBasicMaterial({ color: 0xfff1c2, fog: false });
   for (let i = 0; i < 28; i++) {
     const a = ((i + 0.5) / 28) * Math.PI * 2;
     const w = new Mesh(new BoxGeometry(10, 4, 1), windowMat);

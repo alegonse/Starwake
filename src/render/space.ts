@@ -112,7 +112,7 @@ export class Sun {
   readonly sprite: Sprite;
   constructor(private readonly dir: Vector3) {
     this.sprite = new Sprite(
-      new SpriteMaterial({ map: glowTexture(), blending: AdditiveBlending, depthWrite: false, transparent: true }),
+      new SpriteMaterial({ map: glowTexture(), blending: AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
     );
     this.sprite.scale.setScalar(36000);
   }

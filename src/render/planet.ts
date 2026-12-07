@@ -1,4 +1,5 @@
-import { Group, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import { Color, Group, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import type { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { lineMaterial } from './wire';
@@ -41,11 +42,25 @@ const NOISE = /* glsl */ `
 
 const planetVertex = /* glsl */ `
   varying vec3 vDir;
+  varying vec3 vWorldPos;
   void main() {
     vDir = normalize(position);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
+
+/** Colour the planet fades towards when seen through the haze of space. */
+const PLANET_HAZE_COLOR = [0.07, 0.1, 0.17];
+/** How far (m) the planet's haze takes to build up, and how strong it can get. */
+const PLANET_HAZE_SCALE = 40000;
+const PLANET_HAZE_MAX = 0.6;
+
+/** How much haze lies between the camera and something `distance` away (0..1). */
+export function planetHaze(distance: number, haze: number): number {
+  return Math.min(0.92, PLANET_HAZE_MAX * haze * (1 - Math.exp(-distance / PLANET_HAZE_SCALE)));
+}
 
 /**
  * Flat, cartoon-style surface: solid colour areas with crisp edges, and no
@@ -54,7 +69,10 @@ const planetVertex = /* glsl */ `
  */
 const planetFragment = /* glsl */ `
   uniform float time;
+  uniform float haze;
+  uniform vec3 hazeColor;
   varying vec3 vDir;
+  varying vec3 vWorldPos;
   ${NOISE}
 
   // A crisp but antialiased edge between two colour areas.
@@ -87,12 +105,19 @@ const planetFragment = /* glsl */ `
     float clouds = edge(layered(cdir * 3.3 + vec3(5.0)), 0.6);
     col = mix(col, vec3(0.55, 0.58, 0.62), clouds * 0.9);
 
+    // Seen from far away, the colours soften into the haze of space.
+    float d = distance(cameraPosition, vWorldPos);
+    float fade = min(0.92, ${PLANET_HAZE_MAX.toFixed(3)} * haze * (1.0 - exp(-d / ${PLANET_HAZE_SCALE.toFixed(1)})));
+    col = mix(col, hazeColor, fade);
+
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
 `;
 
 const OUTLINE_SAMPLES = 360;
+const OUTLINE_COLOR = 0x9fd8ff;
+const ATMOSPHERE_COLOR = 0x6fb6ff;
 
 export class Planet {
   readonly group = new Group();
@@ -103,12 +128,17 @@ export class Planet {
   private readonly atmosphere: Mesh;
   private readonly center: Vector3;
   private readonly radius: number;
+  private haze = 1;
 
   constructor(center: Vector3, radius: number) {
     this.center = center.clone();
     this.radius = radius;
     this.surface = new ShaderMaterial({
-      uniforms: { time: { value: 0 } },
+      uniforms: {
+        time: { value: 0 },
+        haze: { value: 1 },
+        hazeColor: { value: new Color(...PLANET_HAZE_COLOR) },
+      },
       vertexShader: planetVertex,
       fragmentShader: planetFragment,
     });
@@ -128,20 +158,33 @@ export class Planet {
     }
     const geo = new LineSegmentsGeometry();
     geo.setPositions(pts);
-    this.outline = new LineSegments2(geo, lineMaterial(0x9fd8ff));
+    const outlineMat = lineMaterial(OUTLINE_COLOR);
+    outlineMat.fog = false; // The planet has its own, gentler haze.
+    this.outline = new LineSegments2(geo, outlineMat);
     this.outline.frustumCulled = false;
     this.group.add(this.outline);
 
     this.atmosphere = new Mesh(
       new RingGeometry(1, 1.022, 360, 1),
-      new MeshBasicMaterial({ color: 0x6fb6ff, transparent: true, opacity: 0.22, depthWrite: false }),
+      new MeshBasicMaterial({ color: ATMOSPHERE_COLOR, transparent: true, opacity: 0.22, depthWrite: false, fog: false }),
     );
     this.atmosphere.frustumCulled = false;
     this.group.add(this.atmosphere);
   }
 
+  setHaze(amount: number): void {
+    this.haze = amount;
+    this.surface.uniforms.haze.value = amount;
+  }
+
   update(time: number, camera: Vector3): void {
     this.surface.uniforms.time.value = time;
+
+    // Outline and atmosphere fade like the edge of the surface does.
+    const edgeDistance = Math.sqrt(Math.max(0, camera.distanceToSquared(this.center) - this.radius * this.radius));
+    const keep = 1 - planetHaze(edgeDistance, this.haze);
+    (this.outline.material as LineMaterial).color.setHex(OUTLINE_COLOR).multiplyScalar(keep);
+    (this.atmosphere.material as MeshBasicMaterial).opacity = 0.22 * keep;
 
     // From the camera, a sphere's edge is a circle: find its centre and size.
     const toCam = camera.clone().sub(this.center);
