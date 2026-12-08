@@ -240,17 +240,30 @@ Version 1 is complete at the end of step 6.
 ### Where we left off (2026-12-08)
 
 - 2026-12-08: built the real solar system (owner's request), before the
-  owner tested the planet and moons version. **Next session: ask how the
-  solar system looks and feels**: Earth's look up close and from afar, the
-  Moon and planets, the cruise drive and jumps, whether trips feel right.
+  owner tested the planet and moons version. The owner is taking time to
+  try it. **Next session: ask how the solar system looks and feels**:
+  - Earth up close and from afar (colours, clouds, the atmosphere band);
+  - the Moon and the planets up close, and as points of light from afar;
+  - the cruise drive and jumps: speed, trip length, the speed streaks;
+  - whether the iPad stays smooth when Earth or the Moon fills the screen
+    (the planet drawing is heavier now; it can be made lighter);
+  - whether the labels of distant planets clutter the screen.
+- Ideas not yet requested: day and night sides and Moon phases (would add
+  shading, which the owner ruled out for planets so far); more moons
+  (Jupiter's and Saturn's); Uranus's faint rings; an order for the target
+  list that starts with the nearest places.
+- Still waiting from before: feedback on the haze and on the fighting (see
+  the questions below), different kinds and levels of enemies, design
+  sessions for the station and ships, and step 3 (Dock) when the owner asks.
+
+Earlier notes (2026-12-05 to 12-07), still open:
 
 - Step 2 (Fight) is built and tuned once; the owner is testing the second
   version (tracer bolts, tougher pirates, glowing explosions, flat planet).
 - 2026-12-07: added the depth haze (owner's request) before continuing the
   fight feedback.
-- **Next session: start by asking for the owner's feedback on the haze and
-  on the fighting.**
-  Things we asked them to judge:
+- Feedback still wanted on the haze and on the fighting. Things we asked
+  them to judge:
   - pirate difficulty, now that shots take time to arrive;
   - whether to add a lead marker (where to aim ahead of a pirate);
   - length, glow and speed of the laser bolts;
