@@ -40,4 +40,11 @@ other games may be added to this repository or consulted.
 - `window.starwake.world` is exposed for automated checks (for example, move
   the player or set `spawnTimer` to 0.1 to make pirates appear at once).
   Headless Chromium runs the game at roughly half speed.
+- The star system is the real solar system: `src/sim/ephemeris.ts` (real
+  positions for the date), `src/sim/solar.ts` (sizes, axes, the station's
+  frame), travel in `World.stepDrive`. Planets are drawn by
+  `src/render/bodies.ts` in a separate far scene at squeezed distances;
+  the camera sits at the origin and `View.camPos` is its real position, so
+  anything drawn from raw buffers must be written relative to it. Earth's
+  map is made by `tools/earth-map/`.
 - See "Where we left off" in `DESIGN.md` at the start of a session.

@@ -16,13 +16,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { SYSTEM } from '../config';
 import type { Body, GameEvent } from '../sim/types';
 import type { World } from '../sim/world';
+import { Bodies } from './bodies';
 import { EFFECT_COLORS, Effects } from './effects';
 import { COLORS, makeCourier, makeFreighter, makePlayerShip, makeRaider, makeStation } from './models';
-import { Planet } from './planet';
-import { Dust, Starfield, Sun } from './space';
+import { Dust, Starfield } from './space';
 import { setLineResolution, updateSilhouettes } from './wire';
 
 /**
@@ -38,6 +37,7 @@ const HAZE_DENSITY = 4e-4;
 
 const tmpQ = new Quaternion();
 const tmpV = new Vector3();
+const ORIGIN = new Vector3();
 
 /** Free a model's GPU memory once it is no longer drawn. */
 function disposeModel(model: Group): void {
@@ -52,19 +52,31 @@ function placeInterpolated(obj: Group | PerspectiveCamera, b: Body, alpha: numbe
   obj.quaternion.slerpQuaternions(b.prevOrient, b.orient, alpha);
 }
 
-/** Draws the world. Holds everything to do with Three.js and the GPU. */
+/**
+ * Draws the world. Holds everything to do with Three.js and the GPU.
+ *
+ * Two layers: first the far scene (stars, Sun, planets and moons, see
+ * bodies.ts), then the near scene (ships, station, effects) on top.
+ * The camera always sits at the origin and the world moves around it
+ * (`root` is placed at minus the camera's position), because graphics
+ * cards lose precision with the huge numbers of a real solar system.
+ */
 export class View {
   readonly renderer: WebGLRenderer;
+  /** The camera, always at the origin; `camPos` is where it really is. */
   readonly camera: PerspectiveCamera;
+  readonly camPos = new Vector3();
   readonly scene = new Scene();
+  private readonly root = new Group();
+  private readonly farScene = new Scene();
+  private readonly farCamera: PerspectiveCamera;
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   private readonly stars = new Starfield();
   private readonly dust = new Dust();
-  private readonly sun: Sun;
-  private readonly planet: Planet;
-  private readonly moons: Planet[];
+  private readonly bodies: Bodies;
   private readonly station: Group;
+  private pixelRatio = 1;
   private readonly npcModels = new Map<string, Group>();
   private readonly pirateModels = new Map<string, Group>();
   private readonly effects: Effects;
@@ -81,33 +93,35 @@ export class View {
     this.scene.fog = new FogExp2(HAZE_COLOR, HAZE_DENSITY);
     container.appendChild(this.renderer.domElement);
 
-    this.camera = new PerspectiveCamera(70, 1, 1, 300000);
+    this.camera = new PerspectiveCamera(70, 1, 1, 200000);
+    this.farCamera = new PerspectiveCamera(70, 1, 1, 1e7);
 
-    this.scene.add(this.stars.group);
-    this.sun = new Sun(world.sunDir);
-    this.scene.add(this.sun.sprite);
-    this.planet = new Planet(world.planetCenter, world.planetRadius);
-    this.scene.add(this.planet.group);
-    this.moons = SYSTEM.moons.map((m, i) => new Planet(world.moons[i].center, m.radius, m.style));
-    for (const m of this.moons) this.scene.add(m.group);
+    this.farScene.add(this.stars.group);
+    this.bodies = new Bodies(world.bodies, this.farScene);
+
+    this.scene.add(this.root);
     this.station = makeStation();
     this.station.position.copy(world.stationPos);
-    this.scene.add(this.station);
+    this.root.add(this.station);
     this.scene.add(this.dust.lines);
 
     for (const n of world.npcs) {
       const model = n.model === 'lark' ? makeCourier() : makeFreighter();
       this.npcModels.set(n.id, model);
-      this.scene.add(model);
+      this.root.add(model);
     }
 
-    this.effects = new Effects(this.scene);
+    this.effects = new Effects(this.scene, this.root);
 
     // The glow path renders into its own image; give it 4x antialiasing so
     // lines stay smooth (the default image has none).
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, target);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(new RenderPass(this.farScene, this.farCamera));
+    const near = new RenderPass(this.scene, this.camera);
+    near.clear = false;
+    near.clearDepth = true;
+    this.composer.addPass(near);
     this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.2, 0.35, 0.6);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -119,8 +133,7 @@ export class View {
   /** Haze strength: 0 = none, 1 = normal, 2 = thick. */
   setHaze(amount: number): void {
     (this.scene.fog as FogExp2).density = HAZE_DENSITY * Math.max(0, amount);
-    this.planet.setHaze(amount);
-    for (const m of this.moons) m.setHaze(amount);
+    this.bodies.setHaze(amount);
   }
 
   setGlow(amount: number): void {
@@ -141,8 +154,11 @@ export class View {
     this.composer.setSize(w, h);
     // Glow works at half resolution: it is blurry anyway, and much cheaper.
     this.bloom.resolution.set((w * ratio) / 2, (h * ratio) / 2);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.pixelRatio = ratio;
+    for (const cam of [this.camera, this.farCamera]) {
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    }
     setLineResolution(w, h, ratio);
     this.effects?.resize(w, h, ratio);
     this.stars.setPixelRatio(ratio);
@@ -182,25 +198,28 @@ export class View {
   }
 
   render(world: World, alpha: number, dt = 0): void {
+    const cam = this.camPos;
     if (world.playerAlive) {
       placeInterpolated(this.camera, world.player, alpha);
+      cam.copy(this.camera.position);
     } else {
-      this.camera.position.copy(this.deathCamera);
+      cam.copy(this.deathCamera);
       const m = new Matrix4().lookAt(this.deathCamera, world.deathPos, new Vector3(0, 1, 0));
       this.camera.quaternion.setFromRotationMatrix(m);
     }
+    this.camera.position.set(0, 0, 0);
     if (this.shake > 0.01 && dt > 0) {
       const a = this.shake * 0.012;
       tmpQ.setFromAxisAngle(tmpV.set(Math.random() - 0.5, Math.random() - 0.5, 0).normalize(), a * Math.random());
       this.camera.quaternion.multiply(tmpQ);
       this.shake *= Math.exp(-5 * dt);
     }
-    const cam = this.camera.position;
+    this.farCamera.quaternion.copy(this.camera.quaternion);
+    // The world moves around the camera.
+    this.root.position.copy(cam).negate();
 
-    this.stars.follow(cam);
-    this.sun.follow(cam);
-    this.planet.update(world.time, cam);
-    for (const m of this.moons) m.update(world.time, cam);
+    const radPerPx = (2 * Math.tan(((this.camera.fov / 2) * Math.PI) / 180)) / window.innerHeight;
+    this.bodies.update(cam, radPerPx, world.time, this.pixelRatio);
 
     const angle = world.prevStationAngle + (world.stationAngle - world.prevStationAngle) * alpha;
     this.station.quaternion.copy(tmpQ.setFromAxisAngle(tmpV.set(0, 0, 1), angle));
@@ -216,28 +235,35 @@ export class View {
       if (!model) {
         model = makeRaider();
         this.pirateModels.set(p.id, model);
-        this.scene.add(model);
+        this.root.add(model);
       }
       placeInterpolated(model, p, alpha);
     }
     for (const [id, model] of this.pirateModels) {
       if (!world.pirates.some((p) => p.id === id)) {
-        this.scene.remove(model);
+        this.root.remove(model);
         disposeModel(model);
         this.pirateModels.delete(id);
       }
     }
 
-    this.effects.setBolts(world.bolts, alpha);
-    this.effects.update(dt);
+    this.effects.setBolts(world.bolts, alpha, cam);
+    this.effects.update(dt, cam);
 
     this.dust.update(cam, world.playerAlive ? world.player.vel : tmpV.set(0, 0, 0));
 
     // Outlines of curved objects depend on the viewpoint: refresh them.
     this.scene.updateMatrixWorld();
-    updateSilhouettes(this.scene, cam);
+    updateSilhouettes(this.scene, ORIGIN);
 
     if (this.glow > 0.01) this.composer.render();
-    else this.renderer.render(this.scene, this.camera);
+    else {
+      this.renderer.autoClear = false;
+      this.renderer.clear();
+      this.renderer.render(this.farScene, this.farCamera);
+      this.renderer.clearDepth();
+      this.renderer.render(this.scene, this.camera);
+      this.renderer.autoClear = true;
+    }
   }
 }

@@ -7,16 +7,32 @@ import type { World } from '../sim/world';
 
 const $ = (id: string) => document.getElementById(id)!;
 
+const AU = 1.495978707e11;
+const LIGHT_SPEED = 299792458;
+const group = (n: number) => Math.round(n).toLocaleString('en-US');
+
 export function formatDistance(m: number): string {
   if (m < 1000) return `${Math.max(0, Math.round(m))} m`;
   if (m < 100000) return `${(m / 1000).toFixed(1)} km`;
-  return `${Math.round(m / 1000)} km`;
+  if (m < 1e9) return `${group(m / 1000)} km`;
+  if (m < 0.1 * AU) return `${(m / 1e9).toFixed(m < 1e10 ? 2 : 1)} million km`;
+  return `${(m / AU).toFixed(m < 10 * AU ? 2 : 1)} AU`;
+}
+
+export function formatSpeed(v: number): string {
+  if (v < 1000) return `${Math.round(v)} m/s`;
+  if (v < 100000) return `${(v / 1000).toFixed(1)} km/s`;
+  if (v < 0.1 * LIGHT_SPEED) return `${group(v / 1000)} km/s`;
+  const c = v / LIGHT_SPEED;
+  return `${c < 10 ? c.toFixed(2) : group(c)} × light`;
 }
 
 interface Target {
   id: string;
   label: string;
   kind: 'station' | 'planet' | 'ship' | 'pirate';
+  /** Shown only while on screen (unless it is the navigation target). */
+  onScreenOnly?: boolean;
   position: Vector3;
   distance: number;
   /** 0..1, for pirates. */
@@ -49,6 +65,7 @@ export class Hud {
   private readonly radar = $('radar') as HTMLCanvasElement;
   private readonly radarCtx = this.radar.getContext('2d')!;
   private readonly invOrient = new Quaternion();
+  private lastTarget: string | null = null;
 
   show(): void {
     $('hud').classList.remove('hidden');
@@ -96,6 +113,22 @@ export class Hud {
           this.message('Your ship was destroyed!', 3.5);
           setTimeout(() => this.message(`Rescue drones are towing you back to ${SYSTEM.station.name}...`, 3), 1200);
           break;
+        case 'cruise':
+          if (e.on) this.message('Cruise drive on. The throttle sets its speed; C drops out.', 4);
+          else if (e.reason === 'arrived') this.message('Cruise drive off: you are close to something.', 3.5);
+          else this.message('Cruise drive off.', 2);
+          break;
+        case 'driveBlocked':
+          if (e.reason === 'hostiles') this.message('Drive blocked: hostile ships nearby!', 3, 'blocked', 2);
+          else if (e.reason === 'noTarget') this.message('No target yet. Press T (or TARGET) to pick where to jump.', 4, 'notarget', 2);
+          else this.message('You are already there.', 2.5, 'tooclose', 2);
+          break;
+        case 'jumpStart':
+          this.message(`Jumping to ${e.target}...`, 3);
+          break;
+        case 'jumpEnd':
+          this.message(`Arrived at ${e.target}.`, 3);
+          break;
         case 'respawned':
           this.message(`Back at ${SYSTEM.station.name}, repaired and ready. (Later on, a rescue will cost a little money.)`, 6);
           break;
@@ -105,7 +138,14 @@ export class Hud {
     }
   }
 
-  update(world: World, camera: PerspectiveCamera, input: Input, _settings: Settings, dt: number): void {
+  update(
+    world: World,
+    camera: PerspectiveCamera,
+    camPos: Vector3,
+    input: Input,
+    _settings: Settings,
+    dt: number,
+  ): void {
     this.now += dt;
     const p = world.player;
 
@@ -128,22 +168,47 @@ export class Hud {
     this.flash *= Math.exp(-4 * dt);
 
     // Gauges.
-    const speed = p.vel.length();
+    const speed = world.playerAlive ? p.vel.length() : 0;
     $('speed-bar').style.width = `${Math.min(100, (speed / PLAYER.maxSpeed) * 100)}%`;
-    $('speed-value').textContent = `${Math.round(speed)} m/s`;
+    $('speed-bar').classList.toggle('drive', world.drive !== 'normal');
+    $('speed-value').textContent = formatSpeed(speed);
     $('throttle-bar').style.width = `${p.throttle * 100}%`;
     $('throttle-value').textContent = `${Math.round(p.throttle * 100)}%`;
-    $('location').textContent = `${SYSTEM.starName} system · ${formatDistance(world.distanceToStation())} to ${SYSTEM.station.name}`;
+    $('location').textContent = this.locationText(world);
+
+    if (world.target !== this.lastTarget) {
+      this.lastTarget = world.target;
+      const t = world.target ? world.targetInfo(world.target) : null;
+      if (t) this.message(`Target: ${t.name}. Press J (or JUMP) to jump there.`, 3, 'target', 0);
+    }
 
     this.updateReticle(input);
     $('crosshair').style.display = world.playerAlive ? '' : 'none';
     if (!world.playerAlive) $('reticle').style.display = 'none';
-    this.updateMarkers(world, camera);
+    this.updateMarkers(world, camera, camPos);
     this.updateMessages();
     this.drawRadar(world);
 
     if (world.collision === 'station') this.message('Bump! Careful around the station.', 2.5, 'bump-station', 4);
-    if (world.collision === 'planet') this.message(`Too low! Pull away from ${SYSTEM.planet.name}.`, 2.5, 'bump-planet', 4);
+    else if (world.collision) this.message(`Too low! Pull away from ${world.collision}.`, 2.5, 'bump-body', 4);
+  }
+
+  private locationText(world: World): string {
+    const parts = [`${SYSTEM.starName} system`];
+    const near = world.nearestBody();
+    parts.push(`${formatDistance(near.altitude)} above ${near.body.name}`);
+    const station = world.distanceToStation();
+    if (station < 50000) parts.push(`${formatDistance(station)} to ${SYSTEM.station.name}`);
+    if (world.drive === 'cruise') parts.push('CRUISE');
+    if (world.drive === 'jump') parts.push('JUMPING');
+    if (world.target) {
+      const t = world.targetInfo(world.target);
+      if (t) {
+        const d = world.target === 'station' ? station : world.player.pos.distanceTo(t.center) - t.radius;
+        parts.push(`Target ${t.name} ${formatDistance(d)}`);
+      }
+    }
+    return parts.join(' · ');
   }
 
   private updateReticle(input: Input): void {
@@ -177,20 +242,15 @@ export class Hud {
         kind: 'station',
         position: world.stationPos,
         distance: p.distanceTo(world.stationPos),
+        onScreenOnly: p.distanceTo(world.stationPos) > 50000,
       },
-      {
-        id: 'planet',
-        label: SYSTEM.planet.name,
-        kind: 'planet',
-        position: world.planetCenter,
-        distance: world.altitude(),
-      },
-      ...world.moons.map((m) => ({
-        id: `moon-${m.name}`,
-        label: m.name,
+      ...world.bodies.map((b) => ({
+        id: b.id,
+        label: b.name,
         kind: 'planet' as const,
-        position: m.center,
-        distance: p.distanceTo(m.center) - m.radius,
+        position: b.center,
+        distance: p.distanceTo(b.center) - b.radius,
+        onScreenOnly: true,
       })),
     ];
     for (const n of world.npcs) {
@@ -212,7 +272,7 @@ export class Hud {
     return list;
   }
 
-  private updateMarkers(world: World, camera: PerspectiveCamera): void {
+  private updateMarkers(world: World, camera: PerspectiveCamera, camPos: Vector3): void {
     const container = $('markers');
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -221,6 +281,16 @@ export class Hud {
     camera.updateMatrixWorld();
 
     for (const t of this.targets(world)) {
+      // Camera space: x right, y up, -z forward. The camera is drawn at the origin.
+      const rel = t.position.clone().sub(camPos);
+      tmp.copy(rel).applyMatrix4(camera.matrixWorldInverse);
+      const inFront = tmp.z < 0;
+      const ndc = rel.project(camera);
+      const margin = 0.9;
+      const onScreen = inFront && Math.abs(ndc.x) < margin && Math.abs(ndc.y) < margin;
+      const selected = world.target === t.id;
+      if (t.onScreenOnly && !onScreen && !selected) continue;
+
       seen.add(t.id);
       let el = this.markers.get(t.id);
       if (!el) {
@@ -237,13 +307,7 @@ export class Hud {
       if (t.health !== undefined) {
         (el.querySelector('.health div') as HTMLElement).style.width = `${Math.max(0, t.health) * 100}%`;
       }
-
-      // Camera space: x right, y up, -z forward.
-      tmp.copy(t.position).applyMatrix4(camera.matrixWorldInverse);
-      const inFront = tmp.z < 0;
-      const ndc = t.position.clone().project(camera);
-      const margin = 0.9;
-      const onScreen = inFront && Math.abs(ndc.x) < margin && Math.abs(ndc.y) < margin;
+      el.classList.toggle('selected', selected);
 
       let sx: number;
       let sy: number;

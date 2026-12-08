@@ -79,13 +79,16 @@ class Tracers {
     }
   }
 
-  set(bolts: Bolt[], alpha: number): void {
+  /** Positions are written relative to the camera, which is drawn at the origin. */
+  set(bolts: Bolt[], alpha: number, camPos: Vector3): void {
     let n = 0;
     for (const b of bolts) {
       if (n >= MAX_BOLTS) break;
       this.head.lerpVectors(b.prevPos, b.pos, alpha);
+      const len0 = this.head.distanceTo(b.origin);
+      this.head.sub(camPos);
       this.dir.copy(b.vel).normalize();
-      const len = Math.min(TRACER_LENGTH[b.owner], this.head.distanceTo(b.origin));
+      const len = Math.min(TRACER_LENGTH[b.owner], len0);
       const t = TRACER[b.owner];
       const o = n * 6;
       this.positions[o] = this.head.x - this.dir.x * len;
@@ -108,6 +111,8 @@ const MAX_SPARKS = 400;
 /** Tiny glowing points flying out from hits and explosions. */
 class Sparks {
   readonly points: Points;
+  /** Real positions (double precision); the drawn ones are relative to the camera. */
+  private readonly world = new Float64Array(MAX_SPARKS * 3);
   private readonly pos = new Float32Array(MAX_SPARKS * 3);
   private readonly col = new Float32Array(MAX_SPARKS * 3);
   private readonly vel = new Float32Array(MAX_SPARKS * 3);
@@ -144,7 +149,7 @@ class Sparks {
       const a = Math.random() * Math.PI * 2;
       const r = Math.sqrt(1 - u * u);
       const s = speed * (0.3 + Math.random() * 0.7);
-      this.pos.set([at.x, at.y, at.z], i * 3);
+      this.world.set([at.x, at.y, at.z], i * 3);
       this.vel.set(
         [r * Math.cos(a) * s + (carry?.x ?? 0), u * s + (carry?.y ?? 0), r * Math.sin(a) * s + (carry?.z ?? 0)],
         i * 3,
@@ -154,7 +159,8 @@ class Sparks {
     }
   }
 
-  update(dt: number): void {
+  update(dt: number, camPos: Vector3): void {
+    const cam = [camPos.x, camPos.y, camPos.z];
     for (let i = 0; i < MAX_SPARKS; i++) {
       if (this.life[i] <= 0) {
         this.col[i * 3] = this.col[i * 3 + 1] = this.col[i * 3 + 2] = 0;
@@ -163,7 +169,8 @@ class Sparks {
       this.life[i] -= dt;
       const f = Math.max(0, this.life[i] / this.maxLife[i]);
       for (let j = 0; j < 3; j++) {
-        this.pos[i * 3 + j] += this.vel[i * 3 + j] * dt;
+        this.world[i * 3 + j] += this.vel[i * 3 + j] * dt;
+        this.pos[i * 3 + j] = this.world[i * 3 + j] - cam[j];
         this.col[i * 3 + j] = this.base[i * 3 + j] * f;
       }
     }
@@ -231,22 +238,28 @@ function collectSegments(model: Group): number[] {
   return out;
 }
 
-/** Short-lived visual effects: beams, sparks, flashes and drifting debris. */
+/**
+ * Short-lived visual effects: beams, sparks, flashes and drifting debris.
+ * Tracers and sparks go straight into the scene (drawn relative to the
+ * camera); flashes and debris go into `root`, which holds the world.
+ */
 export class Effects {
   readonly group = new Group();
+  private readonly local = new Group();
   private readonly tracers = new Tracers();
   private readonly sparks = new Sparks();
   private readonly flashTexture = glowTexture();
   private readonly flashes: Flash[] = [];
   private readonly debris: Debris[] = [];
 
-  constructor(scene: Scene) {
-    this.group.add(this.tracers.group, this.sparks.points);
-    scene.add(this.group);
+  constructor(scene: Scene, root: Group) {
+    this.local.add(this.tracers.group, this.sparks.points);
+    scene.add(this.local);
+    root.add(this.group);
   }
 
-  setBolts(bolts: Bolt[], alpha: number): void {
-    this.tracers.set(bolts, alpha);
+  setBolts(bolts: Bolt[], alpha: number, camPos: Vector3): void {
+    this.tracers.set(bolts, alpha, camPos);
   }
 
   /** Keep glow widths right when the window changes size. */
@@ -346,8 +359,8 @@ export class Effects {
     this.spark(pos, EFFECT_COLORS.sparkHull, 140, 140, vel.clone().multiplyScalar(0.5));
   }
 
-  update(dt: number): void {
-    this.sparks.update(dt);
+  update(dt: number, camPos: Vector3): void {
+    this.sparks.update(dt, camPos);
 
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const f = this.flashes[i];

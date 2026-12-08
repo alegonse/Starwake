@@ -11,7 +11,7 @@ const tmpDesired = new Vector3();
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Advance the player's ship by one step. Arcade handling: no realistic inertia. */
-export function stepPlayer(p: PlayerShip, c: Controls, dt: number): void {
+export function stepPlayer(p: PlayerShip, c: Controls, dt: number, cruiseSpeed?: number): void {
   // Turning eases in and out rather than snapping.
   tmpTarget.set(c.pitch * PLAYER.pitchRate, -c.yaw * PLAYER.yawRate, -c.roll * PLAYER.rollRate);
   p.angVel.lerp(tmpTarget, 1 - Math.exp(-PLAYER.angularResponse * dt));
@@ -27,13 +27,21 @@ export function stepPlayer(p: PlayerShip, c: Controls, dt: number): void {
   if (c.fullStop) p.throttle = 0;
   p.throttle = clamp(p.throttle + c.throttleRate * PLAYER.throttleRate * dt + c.throttleImpulse, 0, 1);
 
+  tmpForward.set(0, 0, -1).applyQuaternion(p.orient);
+  if (cruiseSpeed !== undefined) {
+    // Cruise drive: straight along the nose at whatever speed the drive gives.
+    p.speed = cruiseSpeed;
+    p.vel.copy(tmpForward).multiplyScalar(cruiseSpeed);
+    p.pos.addScaledVector(p.vel, dt);
+    return;
+  }
+
   // Speed eases towards what the throttle asks for.
   const target = p.throttle * PLAYER.maxSpeed;
   const maxChange = PLAYER.accel * dt;
   p.speed += clamp(target - p.speed, -maxChange, maxChange);
 
   // Motion follows the nose, with a little drift through turns.
-  tmpForward.set(0, 0, -1).applyQuaternion(p.orient);
   tmpDesired.copy(tmpForward).multiplyScalar(p.speed);
   p.vel.lerp(tmpDesired, 1 - Math.exp(-PLAYER.velocityResponse * dt));
   p.pos.addScaledVector(p.vel, dt);
@@ -53,7 +61,10 @@ const ORIGIN = new Vector3();
 export function turnTowards(b: Body, dir: Vector3, turnRate: number, dt: number, bank = 2.5): void {
   turnForward.set(0, 0, -1).applyQuaternion(b.orient);
   turnSideways.copy(dir).addScaledVector(turnForward, -dir.dot(turnForward));
-  turnBankUp.set(0, 1, 0).addScaledVector(turnSideways, bank).normalize();
+  // Without banking, keep the ship's own "up" (works in any direction).
+  if (bank === 0) turnBankUp.set(0, 1, 0).applyQuaternion(b.orient);
+  else turnBankUp.set(0, 1, 0).addScaledVector(turnSideways, bank).normalize();
+  if (turnBankUp.clone().cross(dir).lengthSq() < 1e-6) turnBankUp.set(0, 0, 1).applyQuaternion(b.orient);
 
   // Orientation that faces `dir` (-Z forward, like the player).
   turnMatrix.lookAt(ORIGIN, dir, turnBankUp);

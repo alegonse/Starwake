@@ -121,6 +121,11 @@ body.playing #app canvas {
   box-shadow: 0 0 8px var(--hud);
 }
 
+.gauge .fill.drive {
+  background: #b8ff9a;
+  box-shadow: 0 0 8px #b8ff9a;
+}
+
 .gauge .fill.throttle {
   background: var(--accent);
   box-shadow: 0 0 8px var(--accent);
@@ -276,6 +281,33 @@ body.playing #app canvas {
   display: none;
 }
 
+.marker.planet {
+  --c: rgba(190, 220, 255, 0.8);
+}
+
+.marker.planet.edge .shape {
+  display: block;
+}
+
+/* The navigation target: highlighted, and shown even when off screen. */
+.marker.selected {
+  --c: #b8ff9a;
+}
+
+.marker.selected .text::before {
+  content: '\25B8  ';
+}
+
+.marker.planet.selected:not(.edge) .shape {
+  display: block;
+  width: 18px;
+  height: 18px;
+  left: -10px;
+  top: -10px;
+  border-radius: 50%;
+  clip-path: none;
+}
+
 .marker .text {
   position: absolute;
   left: 22px;
@@ -284,6 +316,7 @@ body.playing #app canvas {
 
 .marker.planet .text {
   left: 0;
+  top: calc(8px + var(--stack, 0) * 16px);
   transform: translateX(-50%);
 }
 
@@ -526,6 +559,28 @@ button.primary:hover {
 
 #touch-fire.active {
   background: rgba(255, 111, 106, 0.35);
+}
+
+#touch-travel {
+  position: absolute;
+  right: max(22px, env(safe-area-inset-right));
+  top: calc(max(14px, env(safe-area-inset-top)) + 56px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+#touch-travel button {
+  width: 86px;
+  padding: 10px 0;
+  border-radius: 10px;
+  border: 1px solid var(--hud-dim);
+  background: rgba(127, 240, 255, 0.08);
+  color: var(--hud);
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.1em;
 }
 
 body:not(.playing) #touch-ui {

@@ -2,15 +2,12 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   Color,
   Group,
   LineBasicMaterial,
   LineSegments,
   Points,
   ShaderMaterial,
-  Sprite,
-  SpriteMaterial,
   Vector3,
 } from 'three';
 
@@ -28,7 +25,7 @@ export function seededRandom(seed: number): () => number {
 
 const STAR_RADIUS = 150000;
 
-/** Distant stars. The group follows the camera, so they stay at "infinity". */
+/** Distant stars, around the camera (which sits at the origin of the far scene). */
 export class Starfield {
   readonly group = new Group();
   private readonly material: ShaderMaterial;
@@ -77,48 +74,18 @@ export class Starfield {
       `,
       blending: AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
       transparent: true,
     });
-    this.group.add(new Points(geom, this.material));
+    const points = new Points(geom, this.material);
+    points.renderOrder = -1;
+    this.group.add(points);
   }
 
   setPixelRatio(r: number): void {
     this.material.uniforms.pixelRatio.value = r;
   }
 
-  follow(camera: Vector3): void {
-    this.group.position.copy(camera);
-  }
-}
-
-function glowTexture(): CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.08, 'rgba(255,246,220,1)');
-  g.addColorStop(0.2, 'rgba(255,214,150,0.45)');
-  g.addColorStop(0.5, 'rgba(255,170,90,0.08)');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  return new CanvasTexture(canvas);
-}
-
-/** The system's star, far away in the direction of sunlight. */
-export class Sun {
-  readonly sprite: Sprite;
-  constructor(private readonly dir: Vector3) {
-    this.sprite = new Sprite(
-      new SpriteMaterial({ map: glowTexture(), blending: AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
-    );
-    this.sprite.scale.setScalar(36000);
-  }
-  follow(camera: Vector3): void {
-    this.sprite.position.copy(camera).addScaledVector(this.dir, 140000);
-  }
 }
 
 /**
@@ -152,10 +119,16 @@ export class Dust {
     this.lines.frustumCulled = false;
   }
 
+  /**
+   * `camera` is the camera's real position; the particles are written
+   * relative to it (the camera is drawn at the origin).
+   */
   update(camera: Vector3, velocity: Vector3): void {
     const half = this.size / 2;
     const s = this.size;
-    const streak = 0.06;
+    // Streaks grow with speed, but never longer than this (cruise is fast!).
+    const speed = velocity.length();
+    const streak = speed > 0 ? Math.min(0.06, 160 / speed) : 0;
     for (let i = 0; i < this.count; i++) {
       for (let k = 0; k < 3; k++) {
         const base = this.offsets[i * 3 + k];
@@ -165,12 +138,11 @@ export class Dust {
         let d = (base - c) % s;
         if (d < -half) d += s;
         if (d > half) d -= s;
-        const p = c + d;
-        this.positions[i * 6 + k] = p;
-        this.positions[i * 6 + 3 + k] = p - v * streak;
+        this.positions[i * 6 + k] = d;
+        this.positions[i * 6 + 3 + k] = d - v * streak;
       }
     }
     (this.lines.geometry.getAttribute('position') as BufferAttribute).needsUpdate = true;
-    this.material.opacity = Math.min(0.55, velocity.length() / 300);
+    this.material.opacity = Math.min(0.55, speed / 300);
   }
 }

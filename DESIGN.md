@@ -75,7 +75,11 @@ one control scheme.
   colours.
 - **Flat, cartoon-style planets**: solid colour areas with crisp edges, no
   shading, shadows or highlights, plus a fine outline and a thin flat band of
-  atmosphere, to match the flat ships and station.
+  atmosphere, to match the flat ships and station. Spheres are drawn exactly
+  (ray-traced per pixel), so they stay perfectly round however close you fly.
+  Distant planets fade a little into a blue-grey haze, measured in their own
+  radii; from very far away they shrink to points of light, like real
+  planets in the night sky.
 
 ## 6. Audio
 
@@ -105,12 +109,46 @@ one control scheme.
 
 ## 7b. Galaxy
 
+- **The first system is our real solar system** (2026-12-08, owner's
+  request): real sizes, real distances, and every planet and the Moon where
+  it really is on the day you play (see "The solar system" below). What the
+  rest of the galaxy will be is still to be decided with the owner; the
+  notes below were the earlier plan.
+
 - **One galaxy of about 100–200 star systems** for version 1.
 - Generated from a seed by **our own generator**, then **curated**: we choose,
   test and fix the galaxy we ship, rather than shipping whatever comes out.
 - **Every system must be reachable** within normal jump range, and generated
   names are filtered for offensive words.
 - Safe, prosperous core worlds; more lawless at the edges.
+
+## 7b2. The solar system
+
+- Sizes are the real mean radii; rotation axes and spin rates are the real
+  ones (IAU). Positions come from JPL's published approximate orbital
+  elements and a standard low-precision Moon formula, for the real date and
+  time. Earth's map uses real coastlines (Natural Earth, public domain) in
+  our own flat cartoon colours; the Moon and Mars have their main real
+  features (seas, craters, volcanoes, canyon, ice caps) in the right places;
+  Jupiter has its belts and Great Red Spot; Saturn has its C, B and A rings
+  with the Cassini division.
+- **Ostara Ring** orbits 420 km above Earth, like the International Space
+  Station, at 52 degrees north. It stays the size it was (about 860 m
+  across, far bigger than the real ISS), so ships can dock. You start just
+  as the Sun rises a little above the horizon ahead.
+- **Getting around** (owner chose both):
+  - **Cruise drive** (C): speed grows with the distance to the nearest
+    thing, so it races across empty space and slows by itself near a planet
+    or the station, dropping out when you get close. The throttle sets its
+    speed. Lasers are off while cruising.
+  - **Jumps** (T to pick a target, J to jump): the ship turns to face the
+    target and travels there in 3 to 8 seconds, arriving one radius above a
+    planet's surface, or 3 km from the station's docking side.
+  - Neither works with pirates within 4 km.
+- Drawing: the camera always sits at the centre of the graphics world and
+  everything moves around it, and planets are drawn in a separate layer at
+  squeezed distances (same apparent size), because graphics cards cannot
+  handle real solar-system numbers directly.
 
 ## 7c. Design principles (from the genre study)
 
@@ -192,7 +230,19 @@ Version 1 is complete at the end of step 6.
     sparks, and glowing debris that cools as it drifts.
   - The planet is drawn flat, like a cartoon, with a fine outline.
 
-### Where we left off (2026-12-05)
+- **The real solar system (2026-12-08, owner's request):** Ostara Ring now
+  orbits Earth at the ISS's altitude; the Sun, Moon and all eight planets
+  are real-sized and where they really are today. Cruise drive and jumps to
+  get around; navigation targets; distances in km, million km and AU;
+  touch buttons TARGET, CRUISE and JUMP. The made-up planet Ostara and its
+  moons Bria and Tesk are gone (the station keeps its name).
+
+### Where we left off (2026-12-08)
+
+- 2026-12-08: built the real solar system (owner's request), before the
+  owner tested the planet and moons version. **Next session: ask how the
+  solar system looks and feels**: Earth's look up close and from afar, the
+  Moon and planets, the cruise drive and jumps, whether trips feel right.
 
 - Step 2 (Fight) is built and tuned once; the owner is testing the second
   version (tracer bolts, tougher pirates, glowing explosions, flat planet).
@@ -236,6 +286,10 @@ rewrite.
 - 2026-12-05: Point-to-fly steering by default, flight-stick as an option;
   one galaxy of about 100–200 systems; music for launch, docking, arrival,
   combat and cruising.
+- 2026-12-08: The first star system is our real solar system: real sizes,
+  distances and today's positions; Earth with real continents; Ostara Ring
+  at the ISS's altitude but keeping its size for docking. Travel by cruise
+  drive and by jumps. The rest of the galaxy: to be decided later.
 - 2026-12-07: Ostara made much bigger (36 km radius) with Ostara Ring in low
   orbit about 9 km up, so the planet fills the sky behind the station. Two
   moons: Bria (rocky, cratered) and Tesk (icy, cracked). The player starts

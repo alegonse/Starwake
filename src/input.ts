@@ -56,6 +56,10 @@ export class Input {
   private readonly keys = new Set<string>();
   private wheel = 0;
   private fullStop = false;
+  /** One-press commands, handed over once in the next Controls. */
+  private toggleCruise = false;
+  private nextTarget = false;
+  private jump = false;
   private touchStickId: number | null = null;
   private touchOrigin = { x: 0, y: 0 };
   private touchThrottle = 0;
@@ -121,6 +125,9 @@ export class Input {
     if (code === 'Escape' || code === 'KeyP') this.onPauseKey();
     if (code === 'KeyH') this.onHelpKey();
     if (code === 'KeyX') this.fullStop = true;
+    if (code === 'KeyC') this.toggleCruise = true;
+    if (code === 'KeyT') this.nextTarget = true;
+    if (code === 'KeyJ') this.jump = true;
     this.keys.add(code);
   }
 
@@ -189,6 +196,16 @@ export class Input {
     fire.addEventListener('pointerup', stopFire);
     fire.addEventListener('pointercancel', stopFire);
     fire.addEventListener('pointerleave', stopFire);
+
+    const tap = (id: string, fn: () => void) => {
+      document.getElementById(id)!.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        fn();
+      });
+    };
+    tap('touch-cruise', () => (this.toggleCruise = true));
+    tap('touch-target', () => (this.nextTarget = true));
+    tap('touch-jump', () => (this.jump = true));
   }
 
   private setTouchMode(on: boolean): void {
@@ -277,9 +294,13 @@ export class Input {
       fire: this.mouseFire || this.touchFire || this.keys.has('Space'),
       // Straight ahead; the game aims at the pointer instead in point-to-fly.
       aim: new Vector3(0, 0, -1),
+      toggleCruise: this.toggleCruise,
+      nextTarget: this.nextTarget,
+      jump: this.jump,
     };
     this.wheel = 0;
     this.fullStop = false;
+    this.toggleCruise = this.nextTarget = this.jump = false;
     return controls;
   }
 }

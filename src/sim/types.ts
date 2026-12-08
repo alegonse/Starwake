@@ -62,7 +62,11 @@ export type GameEvent =
   | { type: 'overheat' }
   | { type: 'safeZone' }
   | { type: 'destroyed' }
-  | { type: 'respawned' };
+  | { type: 'respawned' }
+  | { type: 'cruise'; on: boolean; reason?: 'arrived' | 'manual' }
+  | { type: 'driveBlocked'; reason: 'hostiles' | 'noTarget' | 'tooClose' }
+  | { type: 'jumpStart'; target: string }
+  | { type: 'jumpEnd'; target: string };
 
 export interface NpcShip extends Body {
   id: string;
@@ -92,6 +96,12 @@ export interface Controls {
   fire: boolean;
   /** Where to shoot, as a direction in the ship's own frame (-Z is straight ahead). */
   aim: Vector3;
+  /** Toggle the cruise drive (one step). */
+  toggleCruise: boolean;
+  /** Select the next navigation target (one step). */
+  nextTarget: boolean;
+  /** Start an autopilot jump to the selected target (one step). */
+  jump: boolean;
 }
 
 export function makeBody(pos: Vector3, orient = new Quaternion()): Body {

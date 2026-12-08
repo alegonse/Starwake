@@ -21,26 +21,44 @@ export const PLAYER = {
 
 /** The star system for step 1. Positions are in metres. */
 export const SYSTEM = {
-  starName: 'Ostara',
-  /** A big planet: Ostara Ring orbits low over it, about 9 km up. */
-  planet: {
-    name: 'Ostara',
-    radius: 36000,
-    center: [-16686, -6871, -41224] as [number, number, number],
-  },
-  /** Ostara's moons: a cratered rocky one and a small icy one. */
-  moons: [
-    { name: 'Bria', style: 'rock', radius: 8000, center: [43314, 23129, -61224] as [number, number, number] },
-    { name: 'Tesk', style: 'ice', radius: 4500, center: [-60000, 60000, -20000] as [number, number, number] },
-  ] as const,
+  /** Our first star system is the real solar system; see sim/solar.ts. */
+  starName: 'Sol',
   station: {
     name: 'Ostara Ring',
     /** Spin around its own axis, in radians per second. */
     spin: 0.12,
   },
-  /** Direction towards the sun (normalised in code). */
-  sunDirection: [0.9, 0.35, 0.25] as [number, number, number],
   playerStart: [100, 120, 1700] as [number, number, number],
+};
+
+/**
+ * Getting around a real-sized solar system.
+ *
+ * Cruise drive: the ship's speed grows with the clearance to the nearest
+ * planet, moon, Sun or the station, so it races across empty space and slows
+ * down by itself as it approaches something. Trips take seconds to minutes.
+ *
+ * Jump: an autopilot that turns towards the selected target and carries the
+ * ship there in a few seconds.
+ */
+export const TRAVEL = {
+  /** Cruise speed = clearance x this, per second. */
+  cruiseRate: 0.3,
+  cruiseMinSpeed: 2500,
+  /** Seconds for the cruise drive to spool up to full speed. */
+  spoolTime: 3,
+  /** Cruise drops out when approaching closer than this to the station (m). */
+  stationDropDistance: 4000,
+  /** ...or closer than this share of a body's radius (at least bodyDropMin). */
+  bodyDropShare: 0.03,
+  bodyDropMin: 40000,
+  /** Neither drive works with a pirate closer than this (m). */
+  hostileLock: 4000,
+  /** Jumps end this far from a body's centre, in radii (so you arrive one radius up). */
+  jumpArriveRadii: 2,
+  /** Jumps to the station end this far from it, on the docking side. */
+  jumpArriveStation: 3000,
+  alignRate: 1.4,
 };
 
 /** Combat tuning for step 2. Damage and health in points; times in seconds. */

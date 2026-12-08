@@ -1,7 +1,8 @@
 import { Quaternion, Vector3 } from 'three';
-import { COMBAT, SYSTEM } from '../config';
+import { COMBAT, PLAYER, SYSTEM, TRAVEL } from '../config';
 import { makePirate, spawnPosition, stepBolts, stepPirate, stepPlayerLasers } from './combat';
-import { stepNpc, stepPlayer } from './flight';
+import { stepNpc, stepPlayer, turnTowards } from './flight';
+import { SolarSystem, type CelestialBody } from './solar';
 import {
   makeBody,
   savePrevious,
@@ -20,13 +21,33 @@ export const STATION_GEOMETRY = {
   ringTube: 48,
 };
 
+/** Places you can travel to: the station, or a body's id. */
+export const NAV_TARGETS = ['station', 'moon', 'earth', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'sun'];
+
+export type DriveMode = 'normal' | 'cruise' | 'jump';
+
+interface JumpState {
+  phase: 'align' | 'travel';
+  time: number;
+  duration: number;
+  from: Vector3;
+  target: string;
+}
+
 /** The whole game state. Pure simulation: knows nothing about drawing. */
 export class World {
-  readonly planetCenter = new Vector3(...SYSTEM.planet.center);
-  readonly planetRadius = SYSTEM.planet.radius;
-  readonly moons = SYSTEM.moons.map((m) => ({ name: m.name, center: new Vector3(...m.center), radius: m.radius }));
-  readonly sunDir = new Vector3(...SYSTEM.sunDirection).normalize();
+  /** The real solar system, with the station in low Earth orbit at the origin. */
+  readonly solar = new SolarSystem();
+  readonly bodies: CelestialBody[] = this.solar.bodies;
   readonly stationPos = new Vector3(0, 0, 0);
+
+  /** Normal flight, cruise drive, or an autopilot jump. */
+  drive: DriveMode = 'normal';
+  /** 0..1 while the cruise drive spools up. */
+  cruiseSpool = 0;
+  /** Selected navigation target (see NAV_TARGETS), or null. */
+  target: string | null = null;
+  private jumpState: JumpState | null = null;
 
   stationAngle = 0;
   prevStationAngle = 0;
@@ -48,8 +69,8 @@ export class World {
   readonly deathPos = new Vector3();
   private wasSafe = true;
 
-  /** Set during a step when the player bumps into something. */
-  collision: 'planet' | 'station' | null = null;
+  /** Set during a step when the player bumps into something: 'station' or a body's name. */
+  collision: string | null = null;
 
   constructor() {
     this.player = this.freshPlayer();
@@ -126,9 +147,11 @@ export class World {
     for (const p of this.pirates) savePrevious(p);
     this.prevStationAngle = this.stationAngle;
 
+    this.solar.update(this.time);
+
     const alive = this.playerAlive;
     if (alive) {
-      stepPlayer(this.player, c, dt);
+      this.stepDrive(c, dt);
     } else {
       // Wreckage drifts while the rescue is on its way.
       this.player.vel.multiplyScalar(Math.exp(-0.8 * dt));
@@ -139,7 +162,7 @@ export class World {
 
     this.collision = null;
     if (alive) {
-      this.collidePlanet();
+      this.collideBodies();
       this.collideStation();
     }
 
@@ -155,7 +178,7 @@ export class World {
       player.shield = Math.min(COMBAT.player.shieldMax, player.shield + COMBAT.player.shieldRecharge * dt);
     }
 
-    if (alive) stepPlayerLasers(player, c, this.bolts, this.events, dt);
+    if (alive && this.drive === 'normal') stepPlayerLasers(player, c, this.bolts, this.events, dt);
     for (const p of this.pirates) stepPirate(p, player, alive, safe, this.bolts, dt);
     stepBolts(this.bolts, player, alive, this.pirates, this.events, this.time, dt);
 
@@ -179,7 +202,7 @@ export class World {
     this.wasSafe = safe;
 
     // New pirates now and then, only out in open space and one group at a time.
-    if (alive && !safe && this.pirates.length === 0) {
+    if (alive && !safe && this.drive === 'normal' && this.pirates.length === 0) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         const count = 1 + Math.floor(Math.random() * COMBAT.spawn.maxGroup);
@@ -212,6 +235,8 @@ export class World {
       if (this.respawnTimer <= 0) {
         this.respawnTimer = 0;
         this.player = this.freshPlayer();
+        this.drive = 'normal';
+        this.jumpState = null;
         this.pirates = [];
         this.bolts = [];
         this.spawnTimer = COMBAT.spawn.firstDelay;
@@ -221,10 +246,10 @@ export class World {
     }
   }
 
-  /** Keep the player out of the planet and its moons. */
-  private collidePlanet(): void {
+  /** Keep the player out of the planets, moons and the Sun. */
+  private collideBodies(): void {
     const p = this.player;
-    for (const body of [{ center: this.planetCenter, radius: this.planetRadius }, ...this.moons]) {
+    for (const body of this.bodies) {
       const offset = p.pos.clone().sub(body.center);
       const minDist = body.radius + 150;
       const dist = offset.length();
@@ -232,14 +257,14 @@ export class World {
         offset.normalize();
         p.pos.copy(body.center).addScaledVector(offset, minDist);
         this.removeInwardVelocity(offset);
-        this.collision = 'planet';
+        this.collision = body.name;
       }
     }
   }
 
-  /** Move a point out of the planet or a moon if it ended up inside one. */
+  /** Move a point out of any body it ended up inside. */
   private keepOutside(pos: Vector3, margin: number): void {
-    for (const body of [{ center: this.planetCenter, radius: this.planetRadius }, ...this.moons]) {
+    for (const body of this.bodies) {
       const offset = pos.clone().sub(body.center);
       if (offset.length() < body.radius + margin) pos.copy(body.center).addScaledVector(offset.normalize(), body.radius + margin);
     }
@@ -299,7 +324,184 @@ export class World {
     return this.player.pos.distanceTo(this.stationPos);
   }
 
-  altitude(): number {
-    return this.player.pos.distanceTo(this.planetCenter) - this.planetRadius;
+  body(id: string): CelestialBody | undefined {
+    return this.bodies.find((b) => b.id === id);
+  }
+
+  /** The body whose surface is closest to the player, and the player's height above it. */
+  nearestBody(): { body: CelestialBody; altitude: number } {
+    let best = this.bodies[0];
+    let alt = Infinity;
+    for (const b of this.bodies) {
+      const a = this.player.pos.distanceTo(b.center) - b.radius;
+      if (a < alt) {
+        alt = a;
+        best = b;
+      }
+    }
+    return { body: best, altitude: alt };
+  }
+
+  /** Where a navigation target is, and how big it is (the station counts as 500 m). */
+  targetInfo(id: string): { name: string; center: Vector3; radius: number } | null {
+    if (id === 'station') return { name: SYSTEM.station.name, center: this.stationPos, radius: 500 };
+    const b = this.body(id);
+    return b ? { name: b.name, center: b.center, radius: b.radius } : null;
+  }
+
+  // ---------- Travel: cruise drive and jumps ----------
+
+  /** Room to move: distance to the nearest surface, the station included. */
+  private clearance(): number {
+    let c = this.distanceToStation() - 500;
+    for (const b of this.bodies) c = Math.min(c, this.player.pos.distanceTo(b.center) - b.radius);
+    return Math.max(1, c);
+  }
+
+  private hostilesNear(): boolean {
+    return this.pirates.some((p) => p.pos.distanceTo(this.player.pos) < TRAVEL.hostileLock);
+  }
+
+  private stepDrive(c: Controls, dt: number): void {
+    const p = this.player;
+
+    if (c.nextTarget) {
+      const i = this.target ? NAV_TARGETS.indexOf(this.target) : -1;
+      this.target = NAV_TARGETS[(i + 1) % NAV_TARGETS.length];
+    }
+
+    if (c.toggleCruise && this.drive !== 'jump') {
+      if (this.drive === 'cruise') this.endCruise('manual');
+      else if (this.hostilesNear()) this.events.push({ type: 'driveBlocked', reason: 'hostiles' });
+      else {
+        this.drive = 'cruise';
+        this.cruiseSpool = 0;
+        if (p.throttle < 0.2) p.throttle = 1;
+        this.events.push({ type: 'cruise', on: true });
+      }
+    }
+
+    if (c.jump && this.drive !== 'jump') this.startJump();
+
+    if (this.drive === 'jump') {
+      this.stepJump(dt);
+      return;
+    }
+
+    if (this.drive === 'cruise') {
+      this.cruiseSpool = Math.min(1, this.cruiseSpool + dt / TRAVEL.spoolTime);
+      const full = Math.max(TRAVEL.cruiseMinSpeed, this.clearance() * TRAVEL.cruiseRate) * Math.max(0.2, p.throttle);
+      // Spool up smoothly on a log scale, from normal top speed to cruise speed.
+      const from = Math.max(PLAYER.maxSpeed, p.speed > 0 && this.cruiseSpool < 0.05 ? p.speed : PLAYER.maxSpeed);
+      const k = this.cruiseSpool * this.cruiseSpool * (3 - 2 * this.cruiseSpool);
+      const speed = Math.exp(Math.log(from) + (Math.log(full) - Math.log(from)) * k);
+      stepPlayer(p, c, dt, speed);
+      if (this.shouldDropOut()) this.endCruise('arrived');
+      return;
+    }
+
+    stepPlayer(p, c, dt);
+  }
+
+  /** Cruise drops out when the ship is closing in on something. */
+  private shouldDropOut(): boolean {
+    const p = this.player;
+    const closing = (center: Vector3) => p.vel.dot(center.clone().sub(p.pos)) > 0;
+    if (this.distanceToStation() < TRAVEL.stationDropDistance && closing(this.stationPos)) return true;
+    for (const b of this.bodies) {
+      const alt = p.pos.distanceTo(b.center) - b.radius;
+      if (alt < Math.max(TRAVEL.bodyDropMin, b.radius * TRAVEL.bodyDropShare) && closing(b.center)) return true;
+    }
+    return false;
+  }
+
+  private endCruise(reason: 'arrived' | 'manual'): void {
+    const p = this.player;
+    this.drive = 'normal';
+    p.speed = Math.min(p.speed, PLAYER.maxSpeed);
+    p.vel.set(0, 0, -1).applyQuaternion(p.orient).multiplyScalar(p.speed);
+    this.events.push({ type: 'cruise', on: false, reason });
+  }
+
+  /** Where a jump to this target should end. */
+  private arrivalPoint(id: string): Vector3 | null {
+    const t = this.targetInfo(id);
+    if (!t) return null;
+    if (id === 'station') return new Vector3(0, 150, TRAVEL.jumpArriveStation);
+    const dir = t.center.clone().sub(this.player.pos).normalize();
+    return t.center.clone().addScaledVector(dir, -t.radius * TRAVEL.jumpArriveRadii);
+  }
+
+  private startJump(): void {
+    if (!this.target) {
+      this.events.push({ type: 'driveBlocked', reason: 'noTarget' });
+      return;
+    }
+    if (this.hostilesNear()) {
+      this.events.push({ type: 'driveBlocked', reason: 'hostiles' });
+      return;
+    }
+    const to = this.arrivalPoint(this.target)!;
+    if (to.distanceTo(this.player.pos) < 2000) {
+      this.events.push({ type: 'driveBlocked', reason: 'tooClose' });
+      return;
+    }
+    if (this.drive === 'cruise') this.drive = 'normal';
+    this.drive = 'jump';
+    this.jumpState = { phase: 'align', time: 0, duration: 0, from: this.player.pos.clone(), target: this.target };
+    this.events.push({ type: 'jumpStart', target: this.targetInfo(this.target)!.name });
+  }
+
+  private stepJump(dt: number): void {
+    const j = this.jumpState!;
+    const p = this.player;
+    const to = this.arrivalPoint(j.target)!;
+    j.time += dt;
+
+    if (j.phase === 'align') {
+      // Turn to face the target, coasting to a stop.
+      const dir = (j.target === 'station' ? to : this.targetInfo(j.target)!.center).clone().sub(p.pos).normalize();
+      turnTowards(p, dir, TRAVEL.alignRate, dt, 0);
+      p.angVel.set(0, 0, 0);
+      p.speed = Math.max(0, p.speed - PLAYER.accel * 2 * dt);
+      p.vel.set(0, 0, -1).applyQuaternion(p.orient).multiplyScalar(p.speed);
+      p.pos.addScaledVector(p.vel, dt);
+      const forward = new Vector3(0, 0, -1).applyQuaternion(p.orient);
+      if (forward.angleTo(dir) < 0.02 || j.time > 4) {
+        j.phase = 'travel';
+        j.time = 0;
+        j.from = p.pos.clone();
+        const dist = to.distanceTo(p.pos);
+        j.duration = Math.min(8, Math.max(3, 2 + 0.35 * Math.log(1 + dist / 1e5)));
+      }
+      return;
+    }
+
+    // Travel: cover the distance on a log scale, so the start and the end
+    // are gentle and the middle rushes by.
+    const total = to.distanceTo(j.from);
+    const dir = to.clone().sub(j.from).normalize();
+    const s = Math.min(1, j.time / j.duration);
+    const k = s * s * (3 - 2 * s);
+    const E = 1000;
+    const remaining = Math.pow(total + E, 1 - k) * Math.pow(E, k) - E;
+    const before = p.pos.clone();
+    p.pos.copy(to).addScaledVector(dir, -remaining);
+    p.vel.subVectors(p.pos, before).divideScalar(dt);
+    p.speed = p.vel.length();
+    if (j.target !== 'station') turnTowards(p, dir, TRAVEL.alignRate, dt, 0);
+
+    if (s >= 1) {
+      this.drive = 'normal';
+      this.jumpState = null;
+      p.speed = 0;
+      p.throttle = 0;
+      p.vel.set(0, 0, 0);
+      if (j.target === 'station') {
+        // Arrive facing the docking slot.
+        p.orient.setFromUnitVectors(new Vector3(0, 0, -1), this.stationPos.clone().sub(p.pos).normalize());
+      }
+      this.events.push({ type: 'jumpEnd', target: this.targetInfo(j.target)!.name });
+    }
   }
 }

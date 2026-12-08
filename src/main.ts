@@ -1,6 +1,6 @@
 import './style.css';
 import { Vector3 } from 'three';
-import { SIM_DT, SYSTEM } from './config';
+import { SIM_DT } from './config';
 import { Input } from './input';
 import { View } from './render/view';
 import { loadSettings, saveSettings, type Settings } from './settings';
@@ -39,8 +39,8 @@ function play(): void {
     started = true;
     hud.show();
     $('btn-start').textContent = 'Resume';
-    hud.message('Point the mouse where you want to fly. W / S or the wheel to change speed.', 7);
-    setTimeout(() => hud.message(`Try a lap around ${SYSTEM.station.name}, or fly through its ring!`, 6), 7500);
+    hud.message('Earth is below you. Point the mouse where you want to fly; W / S or the wheel to change speed.', 7);
+    setTimeout(() => hud.message('To travel: T picks a target, J jumps there. C turns the cruise drive on and off.', 8), 7500);
   }
   setMode('playing');
   if (settings.steering === 'stick' && !input.usingTouch) input.requestPointerLock();
@@ -128,7 +128,6 @@ function applySettings(): void {
   view.setHaze(settings.haze);
   $('steering-hint').textContent = steeringHints[settings.steering];
   view.setGlow(settings.glow);
-view.setHaze(settings.haze);
   saveSettings(settings);
 }
 for (const id of ['set-steering', 'set-invert', 'set-sensitivity', 'set-glow', 'set-haze']) {
@@ -173,6 +172,7 @@ function frame(now: number): void {
       world.step(controls, SIM_DT);
       controls.throttleImpulse = 0;
       controls.fullStop = false;
+      controls.toggleCruise = controls.nextTarget = controls.jump = false;
       if (!world.playerAlive) controls.fire = false;
       accumulator -= SIM_DT;
       steps++;
@@ -185,7 +185,7 @@ function frame(now: number): void {
   }
 
   view.render(world, mode === 'playing' ? accumulator / SIM_DT : 1, mode === 'playing' ? dt : 0);
-  hud.update(world, view.camera, input, settings, mode === 'playing' ? dt : 0);
+  hud.update(world, view.camera, view.camPos, input, settings, mode === 'playing' ? dt : 0);
 }
 
 $('build-label').textContent = __BUILD__;
