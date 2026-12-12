@@ -53,13 +53,26 @@ export function squeeze(d: number): number {
 }
 
 /** Colour a body fades towards when seen through the haze of space. */
-const HAZE_COLOR = [0.07, 0.1, 0.17];
-/** Haze builds up over a few of the body's own radii, up to this much. */
-const HAZE_RADII = 4;
-const HAZE_MAX = 0.45;
+const HAZE_COLOR = [0.05, 0.06, 0.09];
+/**
+ * Two kinds of haze on planets, both measured in the body's own radii so
+ * they work for the Moon and for Jupiter alike:
+ * - distance: a planet far away is dim and dull (up to HAZE_FAR_MAX), one
+ *   you have just arrived at (about one radius up) is nearly clear;
+ * - depth across the body: its far parts, towards the edge or the horizon,
+ *   fade more than the part nearest you (up to HAZE_ACROSS_MAX), which also
+ *   makes the sphere read as round.
+ */
+const HAZE_FAR_RADII = 10;
+const HAZE_FAR_MAX = 0.8;
+const HAZE_ACROSS_RADII = 0.45;
+const HAZE_ACROSS_MAX = 0.4;
+/** The night side: the day colours, this much darker and a little bluer. */
+const NIGHT = '0.27, 0.29, 0.38';
 
-export function bodyHaze(distance: number, radius: number, haze: number): number {
-  return Math.min(0.9, HAZE_MAX * haze * (1 - Math.exp(-distance / (radius * HAZE_RADII))));
+/** Haze from distance alone: how much of the nearest point of a body is lost. */
+export function bodyHaze(altitude: number, radius: number, haze: number): number {
+  return Math.min(0.9, HAZE_FAR_MAX * haze * (1 - Math.exp(-altitude / (radius * HAZE_FAR_RADII))));
 }
 
 const NOISE = /* glsl */ `
@@ -389,7 +402,10 @@ function surfaceShader(style: BodyStyle): string {
     uniform vec3 hazeColor;
     uniform float invScale;
     uniform float bodyRadius;
+    uniform float nearFade;
+    uniform float altitude;
     uniform mat3 toBody;
+    uniform vec3 sunDir;
     ${SPHERE_HIT}
     ${NOISE}
     ${FLAT}
@@ -406,12 +422,16 @@ function surfaceShader(style: BodyStyle): string {
         style === 'sun'
           ? ''
           : `
+      // Day and night: a hard, graphic line where sunlight ends (no soft shading).
+      float day = edge(dot(dir, sunDir), 0.0);
+      col = mix(col * vec3(${NIGHT}), col, day);
       // Keep surfaces just below the glow threshold: only the Sun shines.
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col *= min(1.0, 0.56 / max(lum, 1e-4));
       // Seen from far away, colours soften into the haze of space.
       float viewDist = t * invScale;
-      float fade = min(0.9, ${HAZE_MAX.toFixed(3)} * haze * (1.0 - exp(-viewDist / (bodyRadius * ${HAZE_RADII.toFixed(1)}))));
+      float across = ${HAZE_ACROSS_MAX.toFixed(3)} * haze * (1.0 - exp(-max(viewDist - altitude, 0.0) / (bodyRadius * ${HAZE_ACROSS_RADII.toFixed(2)})));
+      float fade = min(0.92, 1.0 - (1.0 - nearFade) * (1.0 - across));
       col = mix(col, hazeColor, fade);`
       }
       gl_FragColor = vec4(col, cover);
@@ -425,13 +445,21 @@ const ATMOSPHERE_FRAGMENT = /* glsl */ `
   uniform float innerFarTerm;
   uniform vec3 color;
   uniform float opacity;
+  uniform vec3 sunWorld;
   ${SPHERE_HIT}
+  float edge(float value, float threshold) {
+    float w = max(fwidth(value), 1e-5);
+    return smoothstep(threshold - w, threshold + w, value);
+  }
   void main() {
     vec3 rd = normalize(vWorld);
     float t;
     float outer = hitSphere(rd, center, radius, farTerm, t);
     float inner = hitSphere(rd, center, innerRadius, innerFarTerm, t);
-    float a = outer * (1.0 - inner) * opacity;
+    // The band is faint on the night side, with the same hard line.
+    vec3 side = normalize(rd * dot(rd, center) - center);
+    float day = edge(dot(side, sunWorld), 0.0);
+    float a = outer * (1.0 - inner) * opacity * mix(0.3, 1.0, day);
     if (a <= 0.0) discard;
     gl_FragColor = vec4(color, a);
   }
@@ -441,8 +469,10 @@ const ATMOSPHERE_FRAGMENT = /* glsl */ `
 const RING_VERTEX = /* glsl */ `
   varying vec3 vWorld;
   varying vec2 vLocal;
+  varying vec3 vPos;
   void main() {
-    vLocal = position.xy;
+    vLocal = position.xz;
+    vPos = position;
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vWorld = wp.xyz;
     gl_Position = projectionMatrix * viewMatrix * wp;
@@ -455,8 +485,10 @@ const RING_FRAGMENT = /* glsl */ `
   uniform float opacity;
   uniform vec3 hazeColor;
   uniform float fade;
+  uniform vec3 sunDir;
   varying vec3 vWorld;
   varying vec2 vLocal;
+  varying vec3 vPos;
   ${NOISE}
   float edge(float value, float threshold) {
     float w = max(fwidth(value), 1e-6);
@@ -479,6 +511,11 @@ const RING_FRAGMENT = /* glsl */ `
     a = mix(a, 0.72, ringA);
     a *= edge(abs(km - 133589.0), 160.0); // Encke gap
     a *= edge(km, ${SATURN_RINGS.c[0] / 1000}.0) * (1.0 - edge(km, ${SATURN_RINGS.a[1] / 1000}.0));
+    // Saturn's shadow falls across the rings behind it, with a hard edge.
+    float along = dot(vPos, sunDir);
+    float off = length(vPos - along * sunDir);
+    float shade = (1.0 - edge(off, 1.0)) * (1.0 - edge(along, 0.0));
+    col = mix(col, col * vec3(0.2, 0.21, 0.27), shade);
     col = mix(col, hazeColor, fade);
     a *= opacity;
     if (a <= 0.003) discard;
@@ -565,6 +602,8 @@ const tmpV = new Vector3();
 const tmpQ = new Quaternion();
 const Z = new Vector3(0, 0, 1);
 const tmpM = new Matrix4();
+const tmpQ2 = new Quaternion();
+const sunV = new Vector3();
 
 /** Where a sphere's edge appears from the camera (at the origin): a circle. */
 function silhouette(center: Vector3, radius: number, out: Object3D, grow = 1): void {
@@ -610,8 +649,11 @@ class BodyView {
           haze: { value: 1 },
           hazeColor: { value: new Color(...HAZE_COLOR) },
           invScale: { value: 1 },
+          nearFade: { value: 0 },
+          altitude: { value: 1 },
           bodyRadius: { value: body.radius },
           toBody: { value: new Matrix3() },
+          sunDir: { value: new Vector3() },
           map: { value: body.style === 'earth' ? loadEarthTexture() : null },
           mapSize: { value: [2048, 1024] },
         },
@@ -635,6 +677,7 @@ class BodyView {
             innerFarTerm: { value: 1 },
             color: { value: new Color(look.atmosphere[0]) },
             opacity: { value: 0.3 },
+            sunWorld: { value: new Vector3() },
           },
           vertexShader: IMPOSTOR_VERTEX,
           fragmentShader: ATMOSPHERE_FRAGMENT,
@@ -695,8 +738,9 @@ class BodyView {
               opacity: { value: 1 },
               hazeColor: { value: new Color(...HAZE_COLOR) },
               fade: { value: 0 },
+              sunDir: { value: new Vector3() },
             },
-            vertexShader: RING_VERTEX.replace('vLocal = position.xy;', 'vLocal = position.xz;'),
+            vertexShader: RING_VERTEX,
             fragmentShader: RING_FRAGMENT,
             side: DoubleSide,
           }),
@@ -724,8 +768,19 @@ class BodyView {
    * screen pixel covers; `order` is this body's place in the back-to-front
    * drawing order.
    */
-  update(camPos: Vector3, radPerPx: number, order: number, haze: number, time: number, pixelRatio: number): void {
+  update(
+    camPos: Vector3,
+    sunCenter: Vector3,
+    radPerPx: number,
+    order: number,
+    haze: number,
+    time: number,
+    pixelRatio: number,
+  ): void {
     const b = this.body;
+    // Direction from this body to the Sun, in the world and in the body's own frame.
+    const sunWorld = sunV.copy(sunCenter).sub(b.center).normalize();
+    const toBody = tmpQ2.copy(b.orient).invert();
     const rel = tmpV.copy(b.center).sub(camPos);
     const d = rel.length();
     this.distance = d;
@@ -743,7 +798,10 @@ class BodyView {
     u.time.value = time;
     u.haze.value = haze;
     u.invScale.value = 1 / s;
-    u.toBody.value.setFromMatrix4(tmpM.makeRotationFromQuaternion(tmpQ.copy(b.orient).invert()));
+    u.altitude.value = altitude;
+    u.nearFade.value = b.style === 'sun' ? 0 : bodyHaze(altitude, b.radius, haze);
+    u.toBody.value.setFromMatrix4(tmpM.makeRotationFromQuaternion(toBody));
+    u.sunDir.value.copy(sunWorld).applyQuaternion(toBody);
     silhouette(C, R, this.surface, 1.06);
 
     const pixels = Math.asin(Math.min(1, b.radius / d)) / radPerPx;
@@ -765,6 +823,7 @@ class BodyView {
       a.innerRadius.value = R;
       a.innerFarTerm.value = farTerm;
       a.opacity.value = 0.3 * keep;
+      a.sunWorld.value.copy(sunWorld);
       silhouette(C, Ra, this.atmosphere, 1.06);
       this.atmosphere.visible = !tiny && d > b.radius * (1 + share);
       this.atmosphere.renderOrder = order0 + 4;
@@ -792,6 +851,7 @@ class BodyView {
       for (const m of mats) {
         m.uniforms.centerDistance.value = C.length();
         m.uniforms.fade.value = 1 - keep;
+        m.uniforms.sunDir.value.copy(sunWorld).applyQuaternion(toBody);
       }
     }
 
@@ -826,6 +886,7 @@ export class Bodies {
     // Paint the furthest first, so nearer bodies cover them.
     const order = this.views.map((v, i) => ({ v, d: this.bodies[i].center.distanceTo(camPos) }));
     order.sort((a, b) => b.d - a.d);
-    order.forEach(({ v }, i) => v.update(camPos, radPerPx, i + 1, this.haze, time, pixelRatio));
+    const sun = this.bodies.find((b) => b.style === 'sun')!.center;
+    order.forEach(({ v }, i) => v.update(camPos, sun, radPerPx, i + 1, this.haze, time, pixelRatio));
   }
 }

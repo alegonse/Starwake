@@ -77,9 +77,18 @@ one control scheme.
   shading, shadows or highlights, plus a fine outline and a thin flat band of
   atmosphere, to match the flat ships and station. Spheres are drawn exactly
   (ray-traced per pixel), so they stay perfectly round however close you fly.
-  Distant planets fade a little into a blue-grey haze, measured in their own
-  radii; from very far away they shrink to points of light, like real
-  planets in the night sky.
+  From very far away they shrink to points of light, like real planets in
+  the night sky.
+- **Day and night on planets** (2026-12-12, owner's request): a hard,
+  graphic line where sunlight ends, no soft shading. The night side keeps
+  the same colours, much darker and a little bluer, so you can always tell
+  where the Sun is. The atmosphere band is faint on the night side, and
+  Saturn's shadow falls across its rings with the same hard edge. This also
+  gives the Moon its real phases.
+- **Planet haze** (stronger since 2026-12-12), in two parts measured in each
+  body's own radii: distance (a far planet is dim and dull; one you have
+  just reached is nearly clear) and depth across the body (its far parts,
+  towards the edge or the horizon, fade more than the nearest part).
 
 ## 6. Audio
 
@@ -237,7 +246,19 @@ Version 1 is complete at the end of step 6.
   touch buttons TARGET, CRUISE and JUMP. The made-up planet Ostara and its
   moons Bria and Tesk are gone (the station keeps its name).
 
-### Where we left off (2026-12-08)
+- **Planet volume and depth (2026-12-12, owner's feedback):** the owner
+  found the depth effect hard to notice, especially on planets, and asked
+  for some volume: a hard-line shadow showing where the Sun is, no
+  gradients. Added the day and night line and much stronger planet haze
+  (see section 5).
+
+### Where we left off (2026-12-12)
+
+- 2026-12-12: added day and night and stronger planet haze. **Next
+  session: ask whether planets now feel round and deep enough**, whether
+  the night side is too dark or too light, and whether ships and the
+  station need stronger haze too (the owner said the depth effect was weak
+  "especially" on planets).
 
 - 2026-12-08: built the real solar system (owner's request), before the
   owner tested the planet and moons version. The owner is taking time to
@@ -299,6 +320,9 @@ rewrite.
 - 2026-12-05: Point-to-fly steering by default, flight-stick as an option;
   one galaxy of about 100–200 systems; music for launch, docking, arrival,
   combat and cruising.
+- 2026-12-12: Planets get a hard day and night line (no soft shading) and
+  much stronger haze, after the owner found depth weak and asked for some
+  volume.
 - 2026-12-08: The first star system is our real solar system: real sizes,
   distances and today's positions; Earth with real continents; Ostara Ring
   at the ISS's altitude but keeping its size for docking. Travel by cruise
