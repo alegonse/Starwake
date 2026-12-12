@@ -254,8 +254,9 @@ Version 1 is complete at the end of step 6.
 
 ### Where we left off (2026-12-12)
 
-- 2026-12-12: added day and night and stronger planet haze. **Next
-  session: ask whether planets now feel round and deep enough**, whether
+- 2026-12-12: added day and night and stronger planet haze. The owner
+  tested it: "much better". **Next session: ask whether planets now feel
+  round and deep enough**, whether
   the night side is too dark or too light, and whether ships and the
   station need stronger haze too (the owner said the depth effect was weak
   "especially" on planets).
