@@ -85,6 +85,10 @@ one control scheme.
   where the Sun is. The atmosphere band is faint on the night side, and
   Saturn's shadow falls across its rings with the same hard edge. This also
   gives the Moon its real phases.
+- **Solid stays solid** (2026-12-14, owner's feedback: "the space station
+  looks transparent"): the dark hulls of ships and the station only turn
+  see-through once their lines have mostly faded into the haze, so a planet
+  never shows through a nearby hull. Their lines still fade as before.
 - **Planet haze** (stronger since 2026-12-12), in two parts measured in each
   body's own radii: distance (a far planet is dim and dull; one you have
   just reached is nearly clear) and depth across the body (its far parts,
@@ -260,6 +264,8 @@ Version 1 is complete at the end of step 6.
   the night side is too dark or too light, and whether ships and the
   station need stronger haze too (the owner said the depth effect was weak
   "especially" on planets).
+- 2026-12-14: fixed the see-through station (hulls stay solid up close).
+  Ask whether the station and ships now look right against Earth.
 
 - 2026-12-08: built the real solar system (owner's request), before the
   owner tested the planet and moons version. The owner is taking time to
@@ -321,6 +327,9 @@ rewrite.
 - 2026-12-05: Point-to-fly steering by default, flight-stick as an option;
   one galaxy of about 100–200 systems; music for launch, docking, arrival,
   combat and cruising.
+- 2026-12-14: Hulls of ships and the station stay solid up close; only far
+  away do they melt into the haze (the station looked see-through over
+  Earth).
 - 2026-12-12: Planets get a hard day and night line (no soft shading) and
   much stronger haze, after the owner found depth weak and asked for some
   volume.

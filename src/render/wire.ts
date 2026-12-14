@@ -31,18 +31,31 @@ const HAZE_FRAGMENT = /* glsl */ `
     #else
       float hazeAmount = smoothstep(fogNear, fogFar, vFogDepth);
     #endif
+    #ifdef SOLID_HAZE
+      // Solid bodies stay solid up close and only turn see-through once
+      // their lines have mostly faded, so you never see a planet through
+      // the station's hull.
+      hazeAmount = hazeAmount * hazeAmount * hazeAmount * hazeAmount;
+    #endif
     gl_FragColor.a *= 1.0 - hazeAmount;
   #endif
 `;
 
-/** Make a material fade out (rather than darken) with distance. */
-export function fadeWithHaze<T extends Material>(mat: T): T {
+/**
+ * Make a material fade out (rather than darken) with distance. Lines fade
+ * with the haze; `solid` surfaces (the dark fill of ships and the station)
+ * fade much later.
+ */
+export function fadeWithHaze<T extends Material>(mat: T, solid = false): T {
   (mat as unknown as { fog: boolean }).fog = true;
   mat.transparent = true;
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', HAZE_FRAGMENT);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <fog_fragment>',
+      (solid ? '#define SOLID_HAZE\n' : '') + HAZE_FRAGMENT,
+    );
   };
-  mat.customProgramCacheKey = () => 'haze-fade';
+  mat.customProgramCacheKey = () => (solid ? 'haze-fade-solid' : 'haze-fade');
   return mat;
 }
 
@@ -113,6 +126,7 @@ const fillMaterial = fadeWithHaze(
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
   }),
+  true,
 );
 
 /**
